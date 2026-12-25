@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+    <meta name="theme-color" content="#0c1118">
+    <link rel="icon" href="./emblem.svg">
+    <title>Torque Arena — Steel Box</title>
+  </head>
+  <body>
+    <main id="game" class="setup">
+      <canvas id="arena" aria-label="Steel Box, 3D robot driving arena"></canvas>
+      <div class="shade"></div>
+      <header>
+        <h1><img src="./emblem.svg" alt=""><span>TORQUE<span>ARENA</span></span></h1>
+        <div class="location">
+          <svg viewBox="0 0 24 24"><path d="M12 2 22 7.5v10L12 23 2 17.5v-10ZM2 7.5l10 5.4 10-5.4M12 13v10"/></svg>
+          <b>Steel Box</b><div class="divider"></div><span class="status">Practice</span>
+        </div>
+        <nav aria-label="Game actions">
+          <button id="free" class="setup-only">Free drive</button>
+          <button id="practice" class="free-only">Battle</button>
+          <button id="controls" title="Controls (H)" aria-label="Show controls"><svg viewBox="0 0 24 24"><path d="M7.2 5.8h9.6q3.1 0 4.1 4.5l1.2 5.2c.8 4-2.5 5.6-5 2L15.3 15H8.7l-1.8 2.5c-2.5 3.6-5.8 2-5-2l1.2-5.2q1-4.5 4.1-4.5ZM6 10.4h4M8 8.4v4M15 11.4h.2M17.8 9.3h.2"/></svg></button>
+          <button id="fullscreen" title="Fullscreen (F)" aria-label="Toggle fullscreen"><svg viewBox="0 0 24 24"><path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/></svg></button>
+          <button id="pause" title="Pause (Esc)" aria-label="Pause"><svg viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></button>
+        </nav>
+      </header>
+      <section class="setup-only" id="selection" aria-label="Choose robots">
+        <div class="versus"><span>VS</span></div>
+        <div class="picker" id="yellow">
+          <div class="pilot">You</div>
+          <div class="choice">
+            <button aria-label="Previous player robot" id="p-prev">‹</button>
+            <h2 id="p-name"></h2>
+            <button aria-label="Next player robot" id="p-next">›</button>
+          </div>
+          <p id="p-info"></p>
+        </div>
+        <div class="picker" id="red">
+          <div class="pilot">CPU</div>
+          <div class="choice">
+            <button aria-label="Previous CPU robot" id="b-prev">‹</button>
+            <h2 id="b-name"></h2>
+            <button aria-label="Next CPU robot" id="b-next">›</button>
+          </div>
+          <p id="b-info"></p>
+        </div>
+        <div class="launch">
+          <div class="duration">03:00 &nbsp; / &nbsp; 1 vs 1</div>
+          <button id="fight"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M5 2 22 12 5 22Z"/></svg>Start fight</button>
+        </div>
+      </section>
+      <section id="scoreboard" class="fight-only" aria-label="Match status">
+        <div class="health">
+          <div><b id="p-label"></b><span id="p-hp"></span></div>
+          <div class="bar"><i id="p-bar"></i></div>
+          <small id="p-parts"></small>
+        </div>
+        <time id="clock">03:00</time>
+        <div class="health rival">
+          <div><b id="b-label"></b><span id="b-hp"></span></div>
+          <div class="bar"><i id="b-bar"></i></div>
+          <small id="b-parts"></small>
+        </div>
+      </section>
+      <div class="fight-only" id="count" role="status"></div>
+      <div class="fight-only" id="bearing" hidden>CPU <span>➤</span></div>
+      <div class="telemetry">
+        <div class="readout"><strong id="speed">00</strong><span>KM/H</span><b id="gear">N</b></div>
+        <div class="meter"><div id="fill"></div></div>
+      </div>
+      <div class="keys">
+        <span class="keyboard"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>Drive</span>
+        <span class="keyboard"><kbd>Space</kbd>Brake</span>
+        <span class="pad"><kbd>LS</kbd>Drive</span>
+        <span class="pad"><kbd>A</kbd>Brake</span>
+        <button class="free-only" id="reset" title="Reset robot and crates"><kbd class="keyboard">R</kbd><kbd class="pad">Y</kbd>Reset</button>
+        <button class="fight-only" id="weapon" title="Toggle weapon"><kbd class="keyboard">E</kbd><kbd class="pad">B</kbd><span id="power"></span></button>
+        <button class="fight-only" id="right" title="Deploy self-righting arm"><kbd class="keyboard">Q</kbd><kbd class="pad">RB</kbd>Right</button>
+        <button id="camera" title="Change camera"><kbd class="keyboard">C</kbd><kbd class="pad">X</kbd>Camera</button>
+      </div>
+      <canvas id="radar" width="300" height="300" aria-label="Overhead arena map"></canvas>
+      <div class="touch">
+        <div id="stick" aria-label="Touch steering"><div id="thumb"></div></div>
+        <button id="brake">Brake</button>
+      </div>
+      <output id="notice" role="status"></output>
+      <dialog id="menu">
+        <div class="menu-inner">
+          <div class="eyebrow" id="mode">Steel Box</div>
+          <h2 id="heading">Paused</h2>
+          <div id="instructions">
+            <div><strong>Keyboard</strong><p>W / S for forward and reverse, A / D to turn. Arrow keys also work. Hold Space to brake.</p></div>
+            <div><strong>Gamepad</strong><p>Left stick to drive and turn, or use RT / LT for forward and reverse. A brakes, X changes view, Y resets, Start pauses.</p></div>
+            <div><strong>Touch</strong><p>Drag the stick to drive and turn. Hold Brake to stop.</p></div>
+            <div><strong>Practice fight</strong><p>The weapon spins up automatically. E or B toggles it. Q or RB deploys Buzzsaw’s arm when tipped. On touch, tap Spin or Right. Avoid flashing floor traps.</p></div>
+            <p>Tap C to cycle cameras, R to reset free drive, F for fullscreen or Esc to pause.</p>
+          </div>
+          <button id="resume">Resume</button>
+          <div class="menu-actions">
+            <button id="restart">Reset arena</button>
+            <button id="help">Controls</button>
+          </div>
+          <button id="change">Change robots</button>
+        </div>
+      </dialog>
+      <dialog id="result" aria-labelledby="outcome">
+        <div class="menu-inner">
+          <div class="eyebrow" id="reason"></div>
+          <h2 id="outcome"></h2>
+          <table>
+            <thead><tr><th>You</th><th>Scorecard</th><th>CPU</th></tr></thead>
+            <tbody id="scores"></tbody>
+          </table>
+          <button id="rematch">Rematch</button>
+          <div class="menu-actions"><button id="choose">Change robots</button><button id="drive">Free drive</button></div>
+        </div>
+      </dialog>
+      <div id="loading" role="status"><img src="./emblem.svg" alt=""><span>Loading Steel Box</span></div>
+    </main>
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>

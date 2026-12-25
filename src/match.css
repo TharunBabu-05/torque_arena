@@ -1,0 +1,163 @@
+[hidden], main:not(.setup) .setup-only, main:not(.fight) .fight-only, main:not(.free) .free-only,
+.setup :is(.keys, .telemetry, #radar, #pause, .touch), .fight .location { display: none !important }
+:root { --red: #ff4755 }
+nav #free, nav #practice {
+  width: auto; padding: 0 16px; font: 600 16px 'Barlow Condensed'; letter-spacing: 1px; text-transform: uppercase;
+}
+.setup .shade {
+  background: linear-gradient(#000916ed, #060b144f 14%, transparent 34%, transparent 51%, #040a1496 70%, #040810 100%),
+    radial-gradient(ellipse at center, transparent 35%, #00030aa1);
+}
+#selection { position: absolute; inset: 0; pointer-events: none; --accent: var(--gold) }
+#selection button { pointer-events: auto }
+.versus, .picker, .launch { position: absolute; transform: translateX(-50%); text-align: center; text-transform: uppercase }
+.versus {
+  left: 50%; top: 35%; color: #fff; font: italic 900 clamp(52px, 6.2vw, 102px)/1 'Barlow Condensed';
+  letter-spacing: -.06em; text-shadow: 1px 5px 1px #070c13, 0 0 28px #000e;
+}
+.versus::before {
+  content: ''; position: absolute; width: .18em; height: 1.56em; background: var(--gold);
+  left: 44%; top: -.2em; transform: skewX(-26deg); z-index: -1;
+}
+.picker { left: 25%; bottom: 10%; width: min(31vw, 480px); text-shadow: 0 3px 10px #000b }
+#red { left: 75%; --accent: var(--red) }
+.choice, .pilot { display: flex; align-items: center; justify-content: center }
+.choice h2 {
+  font-size: clamp(42px, 4.45vw, 82px); letter-spacing: -.02em; margin: .1em 0 .18em;
+  min-width: 3.95em;
+}
+.choice button {
+  color: white; padding: 0 0 6px; width: clamp(36px, 3vw, 55px); aspect-ratio: 1;
+  font: 500 38px/.9 'Barlow'; border-color: #ffffff59; background: #151c26ad;
+}
+.choice button:hover, .choice button:focus-visible { color: var(--accent); border-color: var(--accent) }
+.pilot { font: 800 15px 'Oxanium'; letter-spacing: 2px; color: var(--accent); gap: 13px }
+.pilot::before, .pilot::after {
+  content: ''; width: 44px; height: 3px; background: var(--accent); transform: skewX(-32deg);
+}
+.picker p, .duration {
+  color: #d1d9e5; font: 700 clamp(12px, 1vw, 16px) 'Barlow'; letter-spacing: .12em;
+  margin: 0; white-space: pre;
+}
+.launch { left: 50%; bottom: 10% }
+.duration { margin: 0 0 14px; font-family: 'Oxanium'; font-weight: 800; color: white }
+#fight, #rematch {
+  background: var(--gold); color: #13151c; font: italic 800 clamp(21px, 1.9vw, 32px) 'Barlow Condensed';
+  text-transform: uppercase; border: 0; letter-spacing: .03em; gap: 9px; border-radius: 4px;
+  width: clamp(178px, 17vw, 290px); height: clamp(54px, 5vw, 76px);
+  box-shadow: 0 3px 0 #b57100, 0 8px 36px #ffba0b1a;
+}
+#fight:hover, #rematch:hover { background: #ffd059 }
+#fight svg { width: .85em }
+#rematch { margin-bottom: 16px; width: 100%; font-size: 22px; height: 50px }
+#change { margin-top: 10px; width: 100% }
+#result table { width: 100%; margin: 0 0 24px; border-collapse: collapse; text-align: center }
+#result :is(td, th) { padding: 8px; border-bottom: 1px solid #334051 }
+#result th { font: 700 13px 'Barlow'; letter-spacing: 1px; text-transform: uppercase }
+#result tr > :first-child { color: var(--gold) }
+#result tr > :last-child { color: var(--red) }
+#result tr:nth-child(4) { font-weight: bold; background: #ffffff09 }
+#result tr:last-child td { font-size: 14px; border: 0 }
+#scoreboard {
+  display: flex; gap: 14px; align-items: center; position: absolute; top: var(--top); left: 50%;
+  transform: translateX(-50%); color: #fff; text-shadow: 0 2px 5px #000; text-transform: uppercase;
+}
+.fight .shade { background: linear-gradient(#01060afc, #01060ac7 9%, transparent 23%, transparent 72%, #01050bdf) }
+#clock { font: 800 clamp(25px, 2.55vw, 47px) 'Oxanium'; font-variant-numeric: tabular-nums }
+.health { width: min(17vw, 310px); --accent: var(--gold) }
+.health.rival { --accent: var(--red); text-align: right }
+.health > div:first-child { display: flex; justify-content: space-between; align-items: baseline }
+.rival > div:first-child { flex-direction: row-reverse }
+.health b { font: italic 800 21px 'Barlow Condensed'; letter-spacing: .4px }
+.health span { color: var(--accent); font: 800 14px 'Oxanium' }
+.bar { height: 9px; margin: 4px 0; background: #334050; transform: skewX(-20deg) }
+.bar i { display: block; background: var(--accent); height: 100%; transition: width .2s }
+.rival i { margin-left: auto }
+.health small { font: 700 clamp(10px, .8vw, 14px) 'Barlow'; white-space: nowrap; letter-spacing: .015em }
+#count:not(:empty) {
+  position: absolute; top: calc(var(--top) + 95px); left: 50%; transform: translateX(-50%); padding: 5px 17px;
+  background: #ad1e27ef; font: italic 800 24px 'Barlow Condensed'; text-transform: uppercase; white-space: nowrap;
+}
+.fight #notice { top: calc(var(--top) + 88px) }
+.fight #count:not(:empty) ~ #notice { opacity: 0 }
+#weapon.armed span { color: var(--gold) }
+#bearing {
+  display: flex; align-items: center; position: absolute; transform: translate(-50%, -50%);
+  padding: 4px 8px; background: #19070acf; color: #ff6876; border-radius: 4px;
+  font: 800 13px 'Oxanium'; gap: 5px; pointer-events: none;
+}
+#bearing span { font: 16px Arial }
+.setup #notice { display: none }
+.fight .keys { gap: clamp(12px, 1.45vw, 24px) }
+@media (max-width: 1110px) {
+  .fight h1 > span { display: none }
+  .health { width: 21vw }
+  .fight .keys { font-size: 14px }
+  .fight kbd { min-width: 23px; padding: 0 4px; height: 25px }
+}
+@media (max-width: 900px) {
+  .picker { width: 35vw; left: 22% }
+  #red { left: 78% }
+  .choice h2 { font-size: 35px }
+  .picker p { font-size: 11px }
+  #fight { width: 155px }
+  nav #free, nav #practice { font-size: 14px; padding: 0 10px }
+}
+@media (max-width: 820px), (pointer: coarse) {
+  .fight .keys { gap: 6px }
+  .fight .keys button { padding: 9px 8px }
+  #weapon { position: absolute; bottom: 45px; min-width: 94px }
+  .fight .keys { justify-content: center }
+}
+@media (max-width: 800px) {
+  .fight h1, .fight #fullscreen { display: none }
+  .fight header { justify-content: flex-end }
+  #scoreboard { left: var(--edge); transform: none; gap: 10px }
+  .health { width: 28vw }
+  .health small { font-size: 9px }
+}
+@media (max-width: 670px) {
+  nav #free, nav #practice { height: 36px }
+  .setup .location, .free .location { top: 46px }
+  .fight #controls { display: none }
+  .picker { left: 25%; width: 49%; bottom: 22% }
+  #red { left: 75% }
+  .choice h2 { font-size: clamp(24px, 6.6vw, 35px); min-width: 3.97em }
+  .choice button { font-size: 28px; width: 31px; padding-bottom: 5px }
+  .pilot { font-size: 12px; gap: 8px }
+  .pilot::before, .pilot::after { width: 24px }
+  .picker p { font-size: 10px; letter-spacing: .04em }
+  .launch { bottom: 5% }
+  #fight { width: min(74vw, 320px); height: 48px }
+  .duration { margin-bottom: 8px }
+  .versus { top: 28%; font-size: 52px }
+  #scoreboard { gap: 6px }
+  #clock { font-size: 19px }
+  .health { width: calc(50vw - 72px) }
+  .health b { font-size: 16px }
+  .health span { font-size: 11px }
+  .health small { display: block; font-size: 9px; white-space: pre; line-height: 1.25 }
+}
+@media (max-width: 430px) {
+  .free #fullscreen { display: none }
+  h1 { font-size: 17px }
+  nav #free { font-size: 12px; padding: 0 6px }
+}
+@media (max-width: 360px) {
+  .setup #fullscreen { display: none }
+  .choice button { width: 26px }
+  .picker p { font-size: 9px }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  .picker { bottom: 4%; left: 22%; width: 36% }
+  #red { left: 78% }
+  .choice h2 { font-size: 30px }
+  .pilot, .duration { font-size: 10px }
+  .duration { margin-bottom: 6px }
+  .launch { bottom: 5% }
+  #fight { width: 146px; height: 40px; font-size: 19px }
+  .versus { top: 31%; font-size: 39px }
+  .health small { font-size: 9px }
+  .health b { font-size: 17px }
+  #count:not(:empty), .fight #notice { top: 72px; font-size: 16px }
+}
