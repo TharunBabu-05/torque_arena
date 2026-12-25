@@ -4,6 +4,14 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
     <meta name="theme-color" content="#0c1118">
+    <meta name="description" content="Take a battle robot into Steel Box or Garden Yard. Fight solo or invite up to three friends.">
+    <meta property="og:title" content="Torque Arena">
+    <meta property="og:description" content="Pick a spinner, choose an arena and challenge up to three friends.">
+    <meta property="og:type" content="website">
+    <meta property="og:image" content="https://tharunbabu-05.github.io/torque_arena/preview.jpg">
+    <meta name="twitter:card" content="summary_large_image">
+    <link rel="manifest" href="./manifest.webmanifest">
+    <link rel="apple-touch-icon" href="./torque-180.png">
     <link rel="icon" href="./emblem.svg">
     <title>Torque Arena — Steel Box</title>
   </head>
@@ -64,7 +72,7 @@
             </form>
           </section>
           <section id="lobby" hidden>
-            <div class="invite"><strong id="code"></strong><button id="copy">Copy invite</button></div>
+            <div class="invite"><strong id="code"></strong><button id="copy">Copy invite</button><button id="share-invite" title="Share invite" aria-label="Share invite" hidden><svg viewBox="0 0 24 24"><path d="M9 11 16 6M9 13l7 5"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="5" r="3"/><circle cx="18" cy="19" r="3"/></svg></button></div>
             <input id="link" aria-label="Invite link" readonly hidden>
             <label for="model">Your robot</label>
             <select id="model"></select>
@@ -141,25 +149,50 @@
         <span class="keyboard"><kbd>Space</kbd>Brake</span>
         <span class="pad"><kbd>LS</kbd>Drive</span>
         <span class="pad"><kbd>A</kbd>Brake</span>
-        <button class="free-only" id="reset" title="Reset robot and crates"><kbd class="keyboard">R</kbd><kbd class="pad">Y</kbd>Reset</button>
-        <button class="fight-only" id="weapon" title="Toggle weapon"><kbd class="keyboard">E</kbd><kbd class="pad">B</kbd><span id="power"></span></button>
-        <button class="fight-only" id="right" title="Deploy self-righting arm"><kbd class="keyboard">Q</kbd><kbd class="pad">RB</kbd>Right</button>
-        <button id="camera" title="Change camera"><kbd class="keyboard">C</kbd><kbd class="pad">X</kbd>Camera</button>
+        <button class="free-only" id="reset" title="Reset robot and crates"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10a9 9 0 1 1 2.3 8M3 4v6h6"/></svg><kbd class="keyboard">R</kbd><kbd class="pad">Y</kbd>Reset</button>
+        <button class="fight-only" id="weapon" title="Toggle weapon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9a8.5 8.5 0 0 1 15-3l2 3M21 4v5h-5M20 15a8.5 8.5 0 0 1-15 3l-2-3M3 20v-5h5"/><circle cx="12" cy="12" r="2"/></svg><kbd class="keyboard">E</kbd><kbd class="pad">B</kbd><span id="power"></span></button>
+        <button class="fight-only" id="right" title="Deploy self-righting arm"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18h16M6 13l6-7 6 7"/></svg><kbd class="keyboard">Q</kbd><kbd class="pad">RB</kbd>Right</button>
+        <button id="camera" title="Change camera"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4l2-3h6l2 3h4v13H3z"/><circle cx="12" cy="13" r="4"/></svg><kbd class="keyboard">C</kbd><kbd class="pad">X</kbd>Camera</button>
       </div>
       <canvas id="radar" width="300" height="300" aria-label="Overhead arena map"></canvas>
       <div class="touch">
-        <div id="stick" aria-label="Touch steering"><div id="thumb"></div></div>
-        <button id="brake">Brake</button>
+        <div id="stick" role="group" aria-label="Touch steering">
+          <svg viewBox="0 0 100 100" aria-hidden="true">
+            <circle cx="50" cy="50" r="36" stroke-dasharray="1 4.65"/>
+            <path d="m45 12 5-4 5 4m33 33 4 5-4 5M45 88l5 4 5-4M12 45l-4 5 4 5"/>
+          </svg>
+          <div id="thumb"></div>
+        </div>
+        <button id="brake" aria-pressed="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7"/><path d="M4 5a11 11 0 0 0 0 14M20 5a11 11 0 0 1 0 14M12 9v3m0 3v.1"/></svg>Brake
+        </button>
       </div>
       <output id="notice" role="status"></output>
       <dialog id="menu">
         <div class="menu-inner">
           <div class="eyebrow" id="mode">Steel Box</div>
           <h2 id="heading">Paused</h2>
+          <section id="touch-settings" aria-label="Touch settings">
+            <div class="touch-option">
+              <span id="side-label">Steering stick</span>
+              <div role="group" aria-labelledby="side-label">
+                <button data-side="left" aria-pressed="true">Left</button>
+                <button data-side="right" aria-pressed="false">Right</button>
+              </div>
+            </div>
+            <div class="touch-option">
+              <span id="response-label">Steering response</span>
+              <div role="group" aria-labelledby="response-label">
+                <button data-curve="precise" aria-pressed="false">Precise</button>
+                <button data-curve="balanced" aria-pressed="true">Balanced</button>
+                <button data-curve="quick" aria-pressed="false">Quick</button>
+              </div>
+            </div>
+          </section>
           <div id="instructions">
             <div><strong>Keyboard</strong><p>W / S for forward and reverse, A / D to turn. Arrow keys also work. Hold Space to brake.</p></div>
             <div><strong>Gamepad</strong><p>Left stick to drive and turn, or use RT / LT for forward and reverse. A brakes, X changes view, Y resets, Start pauses.</p></div>
-            <div><strong>Touch</strong><p>Drag the stick to drive and turn. Hold Brake to stop.</p></div>
+            <div><strong>Touch</strong><p>Drag the stick up to accelerate, down to reverse, and sideways to steer. Hold Brake with your other thumb. Precise makes small turns easier. Quick turns harder with less movement.</p></div>
             <div><strong>Practice fight</strong><p>The weapon spins up automatically. E or B toggles it. Q or RB deploys Buzzsaw’s arm when tipped. On touch, tap Spin or Right. Avoid flashing traps in Steel Box. Allow extra braking distance in Garden Yard’s pools.</p></div>
             <p>Tap C to cycle cameras, R to reset free drive, F for fullscreen or Esc to pause.</p>
           </div>
@@ -189,7 +222,17 @@
         <button id="skip">Back to scores</button>
         <div><i id="timeline"></i></div>
       </div>
-      <div id="loading" role="status"><img src="./emblem.svg" alt=""><span>Loading Torque Arena</span></div>
+      <dialog id="transition" aria-labelledby="transition-text">
+        <div class="menu-inner">
+          <div class="eyebrow">Torque Arena</div>
+          <p id="transition-text" role="status"></p>
+          <button id="cancel-transition">Cancel</button>
+        </div>
+      </dialog>
+      <div id="loading" role="status">
+        <img src="./emblem.svg" alt=""><span id="loading-status">Loading Torque Arena</span>
+        <button id="retry" hidden>Try again</button>
+      </div>
     </main>
     <script type="module" src="./src/main.ts"></script>
   </body>

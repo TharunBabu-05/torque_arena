@@ -1,3 +1,4 @@
+import type { Venue } from '../venue'
 import * as T from 'three'
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js'
 import { drawing, paint, randomSource, texture } from './parts'
@@ -14,8 +15,9 @@ export const art = {
 export function chooseQuality(renderer: T.WebGLRenderer) {
   const gl = renderer.getContext()
   const debug = gl.getExtension('WEBGL_debug_renderer_info')
-  const software = debug && /SwiftShader|llvmpipe|software/i.test(gl.getParameter(debug.UNMASKED_RENDERER_WEBGL))
-  quality = software || matchMedia('(pointer: coarse)').matches ? 1 : 2
+  const device = debug ? gl.getParameter(debug.UNMASKED_RENDERER_WEBGL) : ''
+  const lightPreset = /SwiftShader|llvmpipe|software|Intel.*(?:UHD|HD Graphics)/i.test(device)
+  quality = lightPreset || matchMedia('(pointer: coarse)').matches ? 1 : 2
   try {
     const saved = localStorage.getItem('torque-quality')
     if (saved !== null && /^[0-3]$/.test(saved)) quality = Number(saved)
@@ -23,27 +25,49 @@ export function chooseQuality(renderer: T.WebGLRenderer) {
   if (!renderer.extensions.has('EXT_color_buffer_float')) quality = Math.min(quality, 1)
 }
 
-export async function loadSurfaces() {
-  const folder = import.meta.env.BASE_URL + 'materials/'
-  const loader = new T.TextureLoader()
-  const tile = async (name: string) => {
-    const map = await loader.loadAsync(folder + name + '.jpg')
-    map.wrapS = map.wrapT = T.RepeatWrapping
-    map.anisotropy = 4
-    return map
+const folder = import.meta.env.BASE_URL + 'materials/'
+const loader = new T.TextureLoader()
+async function tile(name: string) {
+  const map = await loader.loadAsync(folder + name + '.jpg')
+  map.wrapS = map.wrapT = T.RepeatWrapping
+  map.anisotropy = 4
+  return map
+}
+async function lighting(name: string) {
+  const map = await new HDRLoader().loadAsync(folder + name + '_1k.hdr')
+  map.mapping = T.EquirectangularReflectionMapping
+  return map
+}
+
+async function loadArena(venue: Venue) {
+  if (venue === 'Garden Yard') {
+    const [paving, pavingNormal, outside] = await Promise.all([
+      tile('concrete_pavers_02_diff_1k'), tile('concrete_pavers_02_nor_gl_1k'), lighting('garden_nook'),
+    ])
+    paving.colorSpace = T.SRGBColorSpace
+    Object.assign(art, { paving, pavingNormal, outside })
+  } else {
+    const [plateNormal, environment] = await Promise.all([tile('blue_metal_plate_nor_gl_1k'), lighting('studio_small_09')])
+    Object.assign(art, { plateNormal, environment })
   }
-  const [scan, plateNormal, brushing, steelGrain, environment, paving, pavingNormal, outside] = await Promise.all([
-    tile('blue_metal_plate_diff_1k'), tile('blue_metal_plate_nor_gl_1k'),
-    tile('Metal032_normal'), tile('Metal032_roughness'),
-    new HDRLoader().loadAsync(folder + 'studio_small_09_1k.hdr'),
-    tile('concrete_pavers_02_diff_1k'), tile('concrete_pavers_02_nor_gl_1k'),
-    new HDRLoader().loadAsync(folder + 'garden_nook_1k.hdr'),
+}
+
+// Only the selected venue is on the critical path. The lobby and arena
+// picker can share a pending request, and a failed download stays retryable.
+const venues = new Map<Venue, Promise<void>>()
+export function prepareArena(venue: Venue) {
+  if (!venues.has(venue)) venues.set(venue, loadArena(venue).catch(error => {
+    venues.delete(venue)
+    throw error
+  }))
+  return venues.get(venue)!
+}
+
+export async function loadSurfaces(venue: Venue = 'Steel Box') {
+  const [scan, brushing, steelGrain] = await Promise.all([
+    tile('blue_metal_plate_diff_1k'), tile('Metal032_normal'), tile('Metal032_roughness'), prepareArena(venue),
   ])
-  paving.colorSpace = T.SRGBColorSpace
-  outside.mapping = T.EquirectangularReflectionMapping
-  Object.assign(art, { paving, pavingNormal, outside })
-  environment.mapping = T.EquirectangularReflectionMapping
-  Object.assign(art, { scan, plateNormal, brushing, steelGrain, environment })
+  Object.assign(art, { scan, brushing, steelGrain })
 }
 
 // The same box-projected arena capture is shared by every coated part. Sample

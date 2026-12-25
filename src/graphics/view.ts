@@ -111,7 +111,6 @@ export class View {
     chooseQuality(renderer)
     this.effects = new BattleEffects(this.scene)
     this.lighting = new Lighting(renderer, this.scene, this.camera)
-    arena(this.steel)
     this.scene.add(this.steel)
     this.load(simulation)
     this.resize()
@@ -130,6 +129,7 @@ export class View {
       this.garden = new Garden()
       this.scene.add(this.garden.root)
     }
+    if (!garden && !this.steel.children.length) arena(this.steel)
     this.steel.visible = !garden
     this.effects.fixtures.lamps.visible = !garden
     if (this.bounce) this.bounce.visible = !garden
@@ -178,17 +178,24 @@ export class View {
   }
 
   resize() {
-    this.renderer.setPixelRatio(this.renderScale*Math.min(devicePixelRatio, [1,1.35,1.5,2][quality]))
-    this.renderer.setSize(innerWidth, innerHeight, false)
+    // A tablet can have several times the pixels of a laptop. Keep the
+    // resolution budget independent of CSS size, including on rotation.
+    const limit = Math.sqrt([1.05e6, 1.85e6, 2.7e6, 5.4e6][quality] / (innerWidth * innerHeight))
+    const ratio = this.renderScale * Math.min(devicePixelRatio, [1,1.35,1.5,2][quality], limit)
+    this.renderer.setDrawingBufferSize(innerWidth, innerHeight, ratio)
     this.camera.aspect = innerWidth / innerHeight
     this.camera.updateProjectionMatrix()
   }
 
   save(sim: Simulation) {
     for (const actor of this.actors) actor.save()
-    const robots = sim.combat?.robots ?? [sim.player]
-    this.previousSpin = robots.map(robot => robot.spin.slice())
-    this.previousAngles = robots.map(robot => robot.angle)
+    // Reuse the same interpolation buffers at each 60 Hz physics step.
+    for (let i = 0; i < this.machines.length; i++) {
+      const robot = sim.combat?.robots[i] ?? sim.player
+      const spin = this.previousSpin[i] ??= []
+      for (let j = 0; j < robot.spin.length; j++) spin[j] = robot.spin[j]
+      this.previousAngles[i] = robot.angle
+    }
   }
 
   reset(sim: Simulation) {

@@ -1,10 +1,20 @@
 # Torque Arena
 
-**Stage 5 • Garden Yard, combat effects and slow-motion replays**
+**[Play Torque Arena](https://tharunbabu-05.github.io/torque_arena/)** · [Download the game ZIP](https://tharunbabu-05.github.io/torque_arena/downloads/torque-arena-0.6.0.zip)
+
+Stage 6 brings customizable touch controls, smaller initial downloads and a shareable build for phones and computers.
 
 Host a two-to-four-player match with friends, fight the CPU, or take the untimed free drive course. Both arenas measure 18 m × 18 m. A round lasts up to three minutes. Win by knockout or on the judges’ scorecard.
 
 ![Choosing Chopper against Roller in Steel Box](docs/practice.png)
+
+## Play on a phone
+
+Open [the game](https://tharunbabu-05.github.io/torque_arena/) in a browser with WebGL 2. Turn the phone sideways for a wider view. Drag the stick to drive and hold **Brake** with your other thumb. The controls release when you rotate the screen or leave the tab.
+
+Open **Pause** during a match or free drive to put the stick on either side. Choose **Precise** for small corrections, **Balanced** for normal steering or **Quick** for tighter turns with less thumb movement. The browser remembers these choices. On supported phones, you can add the game to your home screen. You still need a connection to load the site.
+
+![Garden Yard on a phone with the steering stick on the right](docs/mobile.png)
 
 ## Play locally
 
@@ -19,7 +29,7 @@ Open the local address that Vite prints, usually [http://localhost:5173](http://
 
 ## Choose an arena
 
-Pick **Steel Box** or **Garden Yard** above the robots. This choice also applies to **Free drive** and to new multiplayer rooms you host. Your browser saves your preference.
+Pick **Steel Box** or **Garden Yard** above the robots. This choice also applies to **Free drive** and to new multiplayer rooms you host. Your browser saves your preference. The game fetches the selected arena’s materials first. Choosing the other arena or joining a room there loads the additional scenery. If the download fails, go back and select the arena again.
 
 - **Steel Box** has a metal floor and timed saws, hammers and flame vents. Follow the yellow warning lights and keep an escape route open.
 - **Garden Yard** has sunlit paving, trees and shallow pools. Blue patches on the map mark water. Grip drops at each wet tire and the water slows the robot. Stay on the dry outside lanes for a faster approach or try to push the other driver into a pool. The outdoor court has no timed traps.
@@ -40,7 +50,7 @@ Press **Inspect** under either machine in the selection screen. Drag to orbit th
 
 ## Graphics settings
 
-Press the monitor icon on the selection screen, choose a preset, then press **Apply & reload**. The browser saves the setting locally. A coarse pointer or software renderer defaults to Medium. Other devices start on High when floating-point render targets are available.
+Press the monitor icon on the selection screen, choose a preset, then press **Apply & reload**. The browser saves the setting locally. Touch devices with a coarse primary pointer, Intel HD and UHD graphics and software renderers default to Medium. Other devices start on High when floating-point render targets are available.
 
 | Preset | Lighting and detail | Maximum pixel ratio |
 | --- | --- | --- |
@@ -53,7 +63,7 @@ High and Ultra need WebGL 2 with floating-point render targets. Reflections on t
 
 All settings use ACES tone mapping. High and Ultra also add SMAA, a color lookup table, bloom, lens effects, heat shimmer, light shafts and per-object motion blur. Depth of field is active only during replays on these two presets. Enable reduced motion on your device to disable the live camera shake, hit pause and velocity blur. Physics and network input continue during a visual hit pause.
 
-The renderer lowers its internal resolution during sustained slow frames, then raises it when performance recovers. Robot meshes share compressed vertex buffers between detail levels. Distant parts omit small hardware. Pool waves use a bounded set of expanding ripples, the refracted paving is sampled from the floor map and the water reflects the garden panorama. Smoke and fire use small ray-marched volumes. These are real-time approximations, so the pools do not reflect every moving part or simulate displaced water.
+To limit GPU load on large or high-density screens, Low, Medium, High and Ultra cap the drawing buffer at about 1.05, 1.85, 2.7 and 5.4 million pixels respectively. The renderer lowers its internal resolution during sustained slow frames, then raises it when performance recovers. Robot meshes share compressed vertex buffers between detail levels. Distant parts omit small hardware. Pool waves use a bounded set of expanding ripples, the refracted paving is sampled from the floor map and the water reflects the garden panorama. Smoke and fire use small ray-marched volumes. These are real-time approximations, so the pools do not reflect every moving part or simulate displaced water.
 
 ## Practice against the computer
 
@@ -71,7 +81,7 @@ Use the arrows beside each robot to choose your yellow machine and the red CPU o
 ![Four drivers ready in a sample Steel Box room](docs/room.png)
 
 1. Pick an arena, then open **Multiplayer → Create room**. Guests get the host’s arena for the room. Everyone needs the same game version. The host is player 1. Choose your robot in the room.
-2. Press **Copy invite** and share the link or the six-character code with up to three friends. A link opens the game with the code filled in. Each guest presses **Join**, selects a robot and presses **Ready up**. Changing the robot clears that guest’s ready status.
+2. Use **Copy invite** or the **Share invite** icon on supported devices to share the link or the six-character code with up to three friends. A link opens the game with the code filled in. Each guest presses **Join**, selects a robot and presses **Ready up**. Changing the robot clears that guest’s ready status.
 3. When everyone is ready, the host presses **Start fight**. Drive after the three-second countdown. The left bar is yours, the right bar tracks the closest opponent and the short roster shows everyone in a larger fight.
 4. After the match, the host can choose **Return to room**. Players can switch robots and ready up again. If the host leaves, the room closes.
 
@@ -109,7 +119,7 @@ The original three-minute industrial score, [Redline](public/audio/Redline.mp3),
 
 The four cameras are Chase, High chase, Overhead and Broadcast. Broadcast frames the action from the arena perimeter. The chase camera rises near walls and obstacles. An arrow points toward an opponent outside the frame. On the map P1 is yellow, P2 red, P3 blue and P4 green. White squares mark crates. The speed display uses km/h. D, R, N and B indicate drive, reverse, neutral and brake input.
 
-If a controller is unresponsive, focus the game and press one of its buttons. Use a controller exposed by the browser with the standard Gamepad API layout. When testing on a phone, use the HTTPS link below. The touch stick and brake work together.
+If a controller is unresponsive, focus the game and press one of its buttons. Use a controller exposed by the browser with the standard Gamepad API layout.
 
 ## Damage and match rules
 
@@ -119,7 +129,17 @@ If a controller is unresponsive, focus the game and press one of its buttons. Us
 - In a duel, if both machines survive **3 minutes**, the scorecard splits **5 points for damage, 3 for aggression and 3 for control**. Damage uses actual chassis and component losses inflicted by your weapon. Aggression rewards advancing and connecting hits. Control rewards lifts and close pushes, with extra credit near the wall. Each category is divided proportionally and rounded to whole points. Equal performances split the category evenly. Equal totals are a draw. A knockout takes precedence over points.
 - Choose **Rematch** to restore all parts and fight again. Choose **Change robots** to pick another pairing, or **Free drive** to practice moving crates without combat.
 
-## Put the game online for free
+## Share a build
+
+Send friends [the play link](https://tharunbabu-05.github.io/torque_arena/) for solo play or create a room and send its invite link to fight together. The [release ZIP](https://tharunbabu-05.github.io/torque_arena/downloads/torque-arena-0.6.0.zip) includes the game, music, arenas and licenses. To host your own copy, extract the archive and serve its contents over HTTP or HTTPS with `index.html` at the top level. Opening it with `file://` can block the game scripts.
+
+### Update the GitHub Pages site
+
+Run the checks below before publishing. `npm.cmd run release` creates a clean production build and verifies every file in `releases/torque-arena-0.6.0.zip`. The same archive is available under `dist/downloads` for local preview.
+
+With push access to this repository, run `npm.cmd run pages` to publish the verified contents and ZIP to the `gh-pages` branch of `origin`. The site serves [the root of that branch](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site). Changes to `main` alone leave the live game unchanged.
+
+### Host another copy on Cloudflare Pages
 
 Cloudflare Pages can host this static build on its Free plan. The build includes the game, fonts, sound, textures and both lighting environments. Invite links use the URL of the current site.
 
@@ -135,7 +155,8 @@ Cloudflare documents [Direct Upload](https://developers.cloudflare.com/pages/get
 
 ```powershell
 npm.cmd test
-npm.cmd run build
+npm.cmd run release
+npm.cmd run test:release
 npm.cmd run test:browser
 npm.cmd run test:graphics
 npm.cmd run test:rooms
@@ -143,7 +164,9 @@ npm.cmd run test:rooms
 
 The tests check driving, contact and sleep, weapon energy and sweeps, component loss, recoil, gyro tilt, self-righting, hazards, a computer attack, the full time limit and the knockout count. They also verify water drag, trap exclusion, bounded replays, score preservation, multiplayer elimination, scoring, packet validation, remote interpolation, local prediction, reconciliation and debris replication. The browser suite starts a temporary local preview of `dist`, then uses installed Chrome and Playwright to test robot selection, a knockout, pause, replay, rematch, free drive, keyboard input, simulated gamepad input and touch gestures. It measures the final audio output and checks muting and the saved mixer level. It writes screenshots to `.validation`. To use installed Edge instead, set `$env:BROWSER_CHANNEL = 'msedge'` before launching the browser suite.
 
-The graphics suite opens the production build, switches between the four presets and both venues, checks for rendering errors and exercises inspection, zoom, touch and a live match. The browser suites run with software WebGL for reproducibility. They do not benchmark a physical GPU.
+The release suite serves the built ZIP at the GitHub Pages project path in Chrome. It checks the initial download, two simultaneous touches, steering preferences, rotation, cancelled gestures, retrying an interrupted arena download and opening a room invite.
+
+The graphics suite opens the production build, switches between the four presets and both venues, checks for rendering errors and exercises inspection, zoom, touch and a live match. The gameplay and graphics suites run with software WebGL for reproducibility. They do not benchmark a physical GPU.
 
 The room suite creates its own temporary PeerServer on the loopback interface, builds into `.validation` and connects four isolated Chrome sessions over real WebRTC data channels. It checks invites, host arena selection, restoration of guest preferences, seat assignments, host-side steering, disconnects, forfeits and lobby reset. This test runs on Garden Yard with a local broker. To repeat it in Steel Box in PowerShell, run `$env:VENUE='Steel Box'` before `npm.cmd run test:rooms`. Clear the override with `Remove-Item Env:VENUE`.
 

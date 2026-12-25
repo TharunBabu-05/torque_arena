@@ -125,6 +125,7 @@ export class Engine {
   private readonly duck = gain(this.ctx, this.music, 1)
   private readonly filter = this.ctx.createBiquadFilter()
   private readonly motors = Array.from({ length: 4 }, () => new Motors(this.ctx, this.effects))
+  private readonly noise = this.ctx.createBuffer(1, this.ctx.sampleRate, this.ctx.sampleRate)
   private readonly samples: Partial<Record<Sample, AudioBuffer>> = {}
   private readonly forward = new Vector3()
   private readonly up = new Vector3()
@@ -141,6 +142,8 @@ export class Engine {
 
   constructor() {
     const c = this.ctx
+    const noise = this.noise.getChannelData(0)
+    for (let i = 0; i < noise.length; i++) noise[i] = Math.random() * 2 - 1
     this.limiter.threshold.value = -9
     this.limiter.knee.value = 12
     this.limiter.ratio.value = 10
@@ -268,10 +271,7 @@ export class Engine {
     filter.connect(p)
     level.gain.setTargetAtTime(0, c.currentTime + 0.36, 0.19)
     const source = c.createBufferSource()
-    const noise = c.createBuffer(1, c.sampleRate, c.sampleRate)
-    const data = noise.getChannelData(0)
-    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1
-    source.buffer = noise
+    source.buffer = this.noise
     source.playbackRate.value = 0.68
     source.connect(level)
     source.start()
@@ -365,6 +365,12 @@ export class Sound {
       }
       if (this.engine.ctx.state === 'suspended') void this.engine.ctx.resume()
     }
+    document.addEventListener('visibilitychange', () => {
+      const ctx = this.engine?.ctx
+      if (!ctx) return
+      if (document.hidden) void ctx.suspend()
+      else void ctx.resume()
+    })
     document.addEventListener('pointerdown', unlock, true)
     document.addEventListener('keydown', unlock, true)
     document.addEventListener('click', e => {

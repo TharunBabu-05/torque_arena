@@ -13,7 +13,10 @@ export class Input {
   private readonly held = new Set<string>()
   private readonly touch: Drive = { ...neutral }
   private readonly action: (action: Action) => void
-  private pointer: number | undefined
+  private pointer?: number
+  private braking?: number
+  private exponent = 1.25
+  private readonly stick = document.getElementById('stick')!
   private lastButtons: boolean[] = []
   private readonly thumb = document.getElementById('thumb')!
   private readonly brake = document.getElementById('brake')!
@@ -22,7 +25,7 @@ export class Input {
     this.action = action
     window.addEventListener('keydown', e => {
       if (e.ctrlKey || e.altKey || e.metaKey) return
-      if (document.querySelector('#room[open], #mixer[open], #quality[open]')) return
+      if (document.querySelector('#room[open], #mixer[open], #quality[open], #transition[open]')) return
       if (document.querySelector('#game.setup') && !document.querySelector('dialog[open]')) {
         const select: Record<string, Action> = {
           KeyA: 'p-prev', KeyD: 'p-next', ArrowLeft: 'b-prev', ArrowRight: 'b-next', Enter: 'fight',
@@ -45,45 +48,83 @@ export class Input {
     })
     window.addEventListener('keyup', e => this.held.delete(e.code))
     window.addEventListener('blur', () => this.clear())
-    const stick = document.getElementById('stick')!
+    this.touchSettings()
+    const { stick, brake } = this
+    let cx = 0, cy = 0, radius = 0
     const move = (e: PointerEvent) => {
-      if (e.pointerId !== this.pointer) return
-      const rect = stick.getBoundingClientRect()
-      const x = e.clientX - rect.left - rect.width / 2
-      const y = e.clientY - rect.top - rect.height / 2
-      const len = Math.max(rect.width * 0.31, Math.hypot(x, y))
-      this.touch.throttle = -axis(y / len)
-      this.touch.turn = axis(x / len)
-      const range = rect.width * 0.28
-      this.thumb.style.transform = 'translate(' + x / len * range + 'px,' + y / len * range + 'px)'
+      if (this.pointer !== e.pointerId) return
+      const x = e.clientX - cx, y = e.clientY - cy
+      const length = Math.max(radius, Math.hypot(x, y))
+      const steer = axis(x / length)
+      this.touch.throttle = -axis(y / length)
+      this.touch.turn = Math.sign(steer) * Math.abs(steer) ** this.exponent
+      const travel = radius * .91 / length
+      this.thumb.style.transform = 'translate3d(' + x * travel + 'px,' + y * travel + 'px,0)'
     }
     stick.addEventListener('pointerdown', e => {
-      if (this.pointer !== undefined) return
+      if (this.pointer !== undefined || e.button !== 0) return
+      const box = stick.getBoundingClientRect()
+      cx = box.x + box.width / 2
+      cy = box.y + box.height / 2
+      radius = box.width * .31
       stick.setPointerCapture(e.pointerId)
+      stick.classList.add('active')
       this.pointer = e.pointerId
       move(e)
     })
     stick.addEventListener('pointermove', move)
-    stick.addEventListener('lostpointercapture', e => {
-      if (e.pointerId === this.pointer) this.releaseStick()
-    })
-    this.brake.addEventListener('pointerdown', e => {
-      this.brake.setPointerCapture(e.pointerId)
+    brake.addEventListener('pointerdown', e => {
+      if (this.braking !== undefined || e.button !== 0) return
+      brake.setPointerCapture(e.pointerId)
+      this.braking = e.pointerId
       this.touch.brake = true
-      this.brake.classList.add('active')
+      brake.setAttribute('aria-pressed','true')
     })
-    this.brake.addEventListener('lostpointercapture', () => this.releaseBrake())
+    for (const event of ['pointerup','pointercancel','lostpointercapture'] as const) {
+      stick.addEventListener(event, e => { if (this.pointer === e.pointerId) this.releaseStick() })
+      brake.addEventListener(event, e => { if (this.braking === e.pointerId) this.releaseBrake() })
+    }
+    for (const button of [stick,brake]) button.addEventListener('contextmenu',e=>e.preventDefault())
+    window.addEventListener('pagehide', () => this.clear())
+    window.addEventListener('resize', () => { this.releaseStick(); this.releaseBrake() })
+  }
+
+  private touchSettings() {
+    for (const key of ['side','curve'] as const) {
+      const buttons = document.querySelectorAll<HTMLButtonElement>('[data-' + key + ']')
+      const storage = 'torque-touch-' + key
+      const choose = (button: HTMLButtonElement) => {
+        const value = button.dataset[key]!
+        this.clear()
+        buttons.forEach(b => b.setAttribute('aria-pressed', String(b === button)))
+        if (key === 'side') document.body.classList.toggle('stick-right', value === 'right')
+        else this.exponent = value === 'precise' ? 1.8 : value === 'quick' ? .8 : 1.25
+      }
+      let saved: string | null = null
+      try { saved = localStorage.getItem(storage) } catch { /* Use the defaults */ }
+      for (const button of buttons) {
+        if (button.dataset[key] === saved) choose(button)
+        button.onclick = () => {
+          choose(button)
+          try { localStorage.setItem(storage, button.dataset[key]!) } catch { /* Session only */ }
+        }
+      }
+    }
   }
 
   private releaseStick() {
+    if (this.pointer === undefined) return
+    this.stick.classList.remove('active')
     this.pointer = undefined
     this.thumb.style.transform = ''
     this.touch.throttle = this.touch.turn = 0
   }
 
   private releaseBrake() {
+    if (this.braking === undefined) return
+    this.braking = undefined
     this.touch.brake = false
-    this.brake.classList.remove('active')
+    this.brake.setAttribute('aria-pressed','false')
   }
 
   clear() {

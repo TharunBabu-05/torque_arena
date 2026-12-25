@@ -4,7 +4,6 @@ import { roster, neutral, type Model, type Drive } from '../robot.ts'
 import type { Simulation } from '../simulation.ts'
 import { Replica, snapshot, type Frame } from './state.ts'
 
-export const validCode = /^[A-Z2-9]{6}$/
 const prefix = 'torque-v2-'
 const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'
 function makeCode() {

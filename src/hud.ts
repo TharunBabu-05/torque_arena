@@ -10,6 +10,8 @@ const fill = document.getElementById('fill')!
 const notice = document.getElementById('notice')!
 const keys = document.querySelectorAll<HTMLElement>('.keys span.keyboard kbd')
 const map = document.querySelector<HTMLCanvasElement>('#radar')!.getContext('2d')!
+const compact = matchMedia('(pointer: coarse), (max-width: 820px)')
+const marker = new Path2D('M0 -19 13 13 0 7 -13 13Z')
 let expiry = 0
 
 export function message(label: string) {
@@ -27,6 +29,8 @@ export function telemetry(sim: Simulation, drive: Drive, view: View, online = fa
   if (speed.textContent !== label) speed.textContent = label
   if (gear.textContent !== state) gear.textContent = state
   fill.style.width = Math.min(100, (1 + Math.round(19 * velocity / TOP_SPEED)) * 5) + '%'
+  // The touch layout hides the keyboard hints and overhead map.
+  if (compact.matches) return
   const active = [drive.throttle > 0, drive.turn < 0, drive.throttle < 0, drive.turn > 0, drive.brake]
   keys.forEach((key, i) => key.classList.toggle('active', active[i]))
 
@@ -64,7 +68,7 @@ export function telemetry(sim: Simulation, drive: Drive, view: View, online = fa
       map.fillStyle = colors[i]
       map.shadowBlur = 16
       map.shadowColor = map.fillStyle
-      map.fill(new Path2D('M0 -19 13 13 0 7 -13 13Z'))
+      map.fill(marker)
     } else {
       map.fillStyle = '#d8e3eb'
       map.fillRect(-6, -6, 12, 12)

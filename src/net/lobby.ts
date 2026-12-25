@@ -1,9 +1,11 @@
 import type { Venue } from '../venue.ts'
 import { roster, type Model } from '../robot'
 import type { Simulation } from '../simulation'
-import { Room, validCode } from './room'
+import type { Room } from './room'
+import { prepareArena } from '../graphics/finish'
 import { colors } from '../graphics/rig'
 
+const validCode = /^[A-Z2-9]{6}$/
 const el = (id: string) => document.getElementById(id)!
 const panel = document.querySelector<HTMLDialogElement>('#room')!
 const field = document.querySelector<HTMLInputElement>('#room-code')!
@@ -19,6 +21,7 @@ export class Lobby {
   private home: (venue?: Venue) => void
   private venue: () => Venue
   private previewing?: Venue
+  private attempt = 0
   playing = false
 
   constructor(initial: () => Model, play: (models: Model[], slot: number, venue: Venue) => Simulation, home: (venue?: Venue) => void, venue: () => Venue) {
@@ -42,6 +45,17 @@ export class Lobby {
       if (!room) return
       if (room.host) room.start()
       else room.select(selector.value as Model, !room.seats[room.you].ready)
+    }
+    el('share-invite').hidden = !navigator.share
+    el('share-invite').onclick = async () => {
+      const room = this.room
+      if (!room) return
+      try {
+        await navigator.share({ title: 'Torque Arena', text: 'Join my ' + room.venue + ' fight · ' + room.code, url: link.value })
+      } catch (error) {
+        if (error instanceof DOMException && error.name === 'AbortError') return
+        info.textContent = 'Sharing unavailable. Use Copy invite to send the link.'
+      }
     }
     el('copy').onclick = async () => {
       try {
@@ -75,13 +89,16 @@ export class Lobby {
     if (!panel.open) panel.showModal()
   }
 
-  private connect(code?: string) {
+  private async connect(code?: string) {
     if (this.room) return
+    const attempt = ++this.attempt
     el('connect').hidden = true
     el('leave').textContent = 'Cancel'
     info.textContent = code ? 'Joining ' + code + '…' : 'Creating room…'
     link.hidden = true
     try {
+      const { Room } = await import('./room')
+      if (attempt !== this.attempt) return
       this.room = new Room(code, this.initial(), {
         lobby: () => this.render(),
         start: (models, index) => {
@@ -90,6 +107,7 @@ export class Lobby {
           return this.play(models, index, this.room!.venue)
         },
         end: reason => {
+          this.attempt++
           this.room = undefined
           if (this.playing || this.previewing !== this.venue()) this.home()
           this.previewing = undefined
@@ -99,14 +117,25 @@ export class Lobby {
         },
       }, this.venue())
     } catch {
-      this.open('WebRTC could not start. Try another browser or connection.')
+      if (attempt === this.attempt) this.open('WebRTC could not start. Try another browser or connection.')
     }
   }
 
-  private render() {
+  private async render() {
     const room = this.room!
-    // Load the host's scene while guests choose their machine. Avoid a
-    // simultaneous first-time environment conversion during the countdown.
+    const attempt = ++this.attempt
+    // A guest must have the host's scene before being allowed to ready up.
+    if ((this.previewing ?? this.venue()) !== room.venue) {
+      info.textContent = 'Loading ' + room.venue + '…'
+      ready.disabled = true
+      try {
+        await prepareArena(room.venue)
+      } catch {
+        if (attempt === this.attempt) room.close('Could not load ' + room.venue + '. Check your connection and rejoin.')
+        return
+      }
+      if (attempt !== this.attempt) return
+    }
     if (this.playing || (this.previewing ?? this.venue()) !== room.venue) this.home(room.venue)
     this.previewing = room.venue
     this.playing = false
@@ -139,6 +168,7 @@ export class Lobby {
   }
 
   leave() {
+    this.attempt++
     if (this.room) this.room.close()
     else panel.close()
   }

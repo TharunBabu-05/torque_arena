@@ -5,6 +5,7 @@ import './match.css'
 import './online.css'
 import './garage.css'
 import './final.css'
+import './mobile.css'
 import { Garage } from './garage'
 import { Lobby } from './net/lobby'
 import { Sound } from './audio'
@@ -12,7 +13,7 @@ import RAPIER from '@dimforge/rapier3d-compat'
 import { Simulation, STEP } from './simulation'
 import { roster, specs, type Model } from './robot'
 import { View, views } from './graphics/view'
-import { loadSurfaces } from './graphics/finish'
+import { loadSurfaces, prepareArena } from './graphics/finish'
 import { message, showResult, telemetry } from './hud'
 import { Input, type Action } from './input'
 
@@ -23,18 +24,20 @@ const result = document.querySelector<HTMLDialogElement>('#result')!
 const models: [Model, Model] = ['Chopper', 'Roller']
 
 async function start() {
+  let venue: Venue = 'Steel Box'
+  try {
+    if (localStorage.getItem('torque-venue') === 'Garden Yard') venue = 'Garden Yard'
+  } catch { /* Private browsing */ }
+  element('loading-status').textContent = 'Loading ' + venue
   await Promise.all([
     RAPIER.init(),
-    loadSurfaces(),
+    loadSurfaces(venue),
     document.fonts.load('800 31px Oxanium'),
     document.fonts.load('italic 900 28px "Barlow Condensed"'),
     document.fonts.load('italic 800 28px "Barlow Condensed"'),
     document.fonts.load('800 28px "Barlow Condensed"'),
   ])
-  let venue: Venue = 'Steel Box'
-  try {
-    if (localStorage.getItem('torque-venue') === 'Garden Yard') venue = 'Garden Yard'
-  } catch { /* Private browsing */ }
+  element('loading-status').textContent = 'Preparing robots'
   let replay: Playback | undefined
   let reel = new Highlights()
   let sim = new Simulation(models, 0, venue)
@@ -56,6 +59,7 @@ async function start() {
   let settleTime = 0
   const animateIdle = !matchMedia('(prefers-reduced-motion: reduce)').matches
   let ambient = 0
+  const idleInterval = matchMedia('(pointer: coarse)').matches ? 1 / 10 : 1 / 15
   let dirty = true
   let weapon = true
   let right = false
@@ -150,13 +154,31 @@ async function start() {
     element('drive').hidden = !!lineup
   }
 
-  function selectArena(next: Venue) {
-    if (next === venue) return
-    venue = next
+  const transition = document.querySelector<HTMLDialogElement>('#transition')!
+  let request = 0
+  async function selectArena(next: Venue) {
+    if (next === venue || transition.open) return
+    const pending = ++request
     document.querySelector<HTMLElement>('#venues :focus')?.blur()
+    element('transition-text').textContent = 'Loading ' + next
+    element('cancel-transition').textContent = 'Cancel'
+    transition.showModal()
+    try {
+      await prepareArena(next)
+    } catch {
+      if (transition.open && pending === request) {
+        element('transition-text').textContent = 'Could not load ' + next + '. Check your connection and try again.'
+        element('cancel-transition').textContent = 'Back'
+      }
+      return
+    }
+    if (!transition.open || pending !== request) return
+    venue = next
     try { localStorage.setItem('torque-venue', venue) } catch { /* Session only */ }
+    transition.close()
     load('setup')
   }
+  element('cancel-transition').onclick = () => transition.close()
   element('steel').onclick = () => selectArena('Steel Box')
   element('garden').onclick = () => selectArena('Garden Yard')
 
@@ -204,7 +226,7 @@ async function start() {
       if (action === 'pause' || action === 'fight') endReplay()
       return
     }
-    if (mixer.open || document.querySelector('#room[open], #quality[open]')) return
+    if (transition.open || mixer.open || document.querySelector('#room[open], #quality[open]')) return
     if (garage.active) return garage.control(action)
     if (result.open) {
       if (lobby.playing) {
@@ -257,6 +279,8 @@ async function start() {
   menu.oncancel = e => { e.preventDefault(); resume() }
   result.oncancel = e => { e.preventDefault(); exit() }
   document.addEventListener('visibilitychange', () => {
+    if (document.hidden) input.clear()
+    previous = performance.now()
     if (document.hidden && !replay && !menu.open && !mixer.open && !result.open && !view.preview && !lobby.playing) pause()
   })
   window.addEventListener('resize', () => {
@@ -312,7 +336,7 @@ async function start() {
     if (animateIdle && sim.venue === 'Garden Yard' && (view.preview || settleTime>=.7)
         && !document.hidden && !document.querySelector('dialog[open]')) {
       ambient+=dt
-      if (ambient>=.067) {
+      if (ambient >= idleInterval) {
         view.draw(sim,1,ambient)
         ambient=0
         dirty=false
@@ -359,5 +383,7 @@ async function start() {
 
 start().catch(error => {
   console.error(error)
-  element('loading').textContent = 'Could not start the arena. Enable WebGL 2 and reload the page.'
+  element('loading-status').textContent = 'Could not load the arena. Check your connection and WebGL 2 support.'
+  element('retry').hidden = false
+  element('retry').onclick = () => location.reload()
 })
