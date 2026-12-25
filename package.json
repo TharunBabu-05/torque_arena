@@ -1,25 +1,28 @@
 {
   "name": "torque-arena",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "test": "node --test tests/physics.test.ts tests/combat.test.ts",
-    "test:browser": "node tests/browser.mjs"
+    "test": "node --test tests/physics.test.ts tests/combat.test.ts tests/network.test.ts",
+    "test:browser": "node tests/browser.mjs",
+    "test:rooms": "node tests/rooms.mjs"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "^0.21.0",
     "@fontsource/barlow": "^5.3.1",
     "@fontsource/barlow-condensed": "^5.3.1",
     "@fontsource/oxanium": "^5.3.1",
+    "peerjs": "^1.5.5",
     "three": "^0.188.0"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
     "@types/three": "^0.188.0",
+    "peer": "^1.0.2",
     "playwright-core": "^1.66.1",
     "typescript": "^7.1.2",
     "vite": "^8.4.6"

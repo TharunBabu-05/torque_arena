@@ -7,9 +7,10 @@ export default defineConfig({
     name: 'bundle-licenses',
     generateBundle() {
       const packages = ['three', '@dimforge/rapier3d-compat', '@fontsource/barlow',
+        'peerjs', 'peerjs-js-binarypack', 'eventemitter3', 'webrtc-adapter', 'sdp', '@msgpack/msgpack',
         '@fontsource/barlow-condensed', '@fontsource/oxanium']
       const source = packages.map(pkg =>
-        pkg + '\n' + readFileSync('node_modules/' + pkg + '/LICENSE', 'utf8')).join('\n\n')
+        pkg + '\n' + readFileSync('node_modules/' + pkg + '/LICENSE' + (pkg === 'webrtc-adapter' ? '.md' : ''), 'utf8')).join('\n\n')
       this.emitFile({ type: 'asset', fileName: 'licenses.txt', source })
     },
   }],

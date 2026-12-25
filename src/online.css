@@ -1,0 +1,107 @@
+.setup .location { display: none }
+#online {
+  pointer-events: auto; position: absolute; left: 50%; transform: translateX(-50%); height: 44px;
+  gap: 10px; padding: 0 24px; color: var(--gold); border-color: #ffc02b88; background: #151719ec;
+  text-transform: uppercase; letter-spacing: 1.5px; font: 700 14px 'Barlow';
+}
+#online:hover { background: var(--gold); color: #10141c }
+#online svg { width: 20px }
+#sound.muted .waves, #sound:not(.muted) .silence { display: none }
+#sound.muted { color: var(--gold) }
+.now-playing { display: flex; align-items: center; justify-content: space-between; padding: 12px 0;
+  border-block: 1px solid #ffffff20; margin-bottom: 12px; font: 800 16px 'Oxanium'; color: var(--gold) }
+.now-playing span { color: #bdc9d9; font: 700 13px 'Barlow'; text-transform: uppercase; letter-spacing: .08em }
+dialog .primary { background: var(--gold); color: #13151b; font-weight: 800; width: 100% }
+dialog .primary:hover { background: #ffd468 }
+dialog button:disabled { opacity: .45; cursor: default }
+#room label, #mixer label { display: block; font: 700 13px 'Barlow'; letter-spacing: .08em; text-transform: uppercase; color: #bdc9d9 }
+#room label { margin: 20px 0 9px }
+#room-info, #audio-status { font-size: 15px; line-height: 1.4; color: #cfdae4; margin: 16px 0 }
+#room input, #room select {
+  border-radius: 5px; color: white; background: #080e15; border: 1px solid #576171;
+  padding: 12px; width: 100%; font: 700 16px 'Barlow'; color-scheme: dark;
+}
+#room input:focus, #room select:focus { outline: 2px solid var(--gold); outline-offset: 1px }
+#room #room-code, #code { text-transform: uppercase; letter-spacing: .14em; font: 800 21px 'Oxanium'; flex: 1.3; min-width: 0 }
+#code { color: var(--gold); font-size: 26px }
+#room #link { font-size: 13px; margin-top: 10px }
+#join-form div, .invite { display: flex; align-items: center; gap: 10px }
+#drivers { margin: 16px 0 }
+#drivers div {
+  display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;
+  padding: 9px 12px; background: #bed7fb0e; border-left: 3px solid; font-weight: 700;
+}
+#drivers span { color: #bac6d5; text-transform: uppercase; font-size: 12px; letter-spacing: .05em }
+#drivers .is-ready { color: #6bf3be }
+#leave { width: 100% }
+#mixer label { display: grid; grid-template-columns: 80px 1fr 46px; gap: 8px; align-items: center; min-height: 47px }
+#mixer input { accent-color: var(--gold); width: 100%; margin: 0; cursor: pointer }
+#mixer output { text-align: right; font-variant-numeric: tabular-nums }
+#others:not(:empty), #start-count {
+  position: absolute; pointer-events: none; color: white; left: 50%; transform: translateX(-50%);
+  background: #080d16ad; font: 700 12px 'Barlow'; white-space: pre; padding: 5px 10px; border-radius: 4px;
+  top: calc(var(--top) + 72px);
+}
+#start-count {
+  top: 35%; font: italic 900 88px 'Barlow Condensed'; padding: 0 24px 8px 17px; border-bottom: 4px solid var(--gold);
+}
+#result #columns th, #result #scores td { padding: 8px 4px }
+@media (max-width: 1020px) {
+  #online { padding: 0 14px; height: 39px; font-size: 13px }
+  nav { gap: 6px }
+  nav button { height: 39px; width: 39px }
+  .setup #fullscreen, .free #fullscreen { display: none }
+  .fight #fullscreen { display: none }
+}
+@media (max-width: 730px) {
+  #online { left: 0; top: 46px; transform: none; height: 34px; padding: 0 11px; gap: 6px; font-size: 12px }
+  #online svg { width: 16px }
+  nav button { height: 36px; width: 36px }
+  .fight #controls { display: none }
+  .health b { font-size: 14px }
+  #others:not(:empty) { top: auto; bottom: 14%; font-size: 10px }
+}
+@media (max-width: 670px) {
+  .fight #scoreboard { gap: 5px; left: 10px }
+  .health { width: calc(50vw - 81px) }
+  .health b { font-size: 12px; white-space: nowrap }
+  .health small { font-size: 8px }
+  .fight header { right: 9px }
+  #clock { font-size: 16px }
+}
+@media (max-width: 402px) {
+  .setup #controls, .free #controls { display: none }
+  .fight nav button { width: 31px; height: 31px }
+  .health span { font-size: 10px }
+  .health b { font-size: 11px }
+  .health small { font-size: 7px }
+  #mixer label { grid-template-columns: 68px 1fr 40px }
+}
+@media (max-width: 370px) {
+  .health span { display: none }
+  .health small { white-space: normal }
+  #room .menu-inner { padding: 16px }
+  #code { font-size: 20px }
+}
+@media (max-height: 520px) {
+  #others:not(:empty) { top: 60px; bottom: auto; font-size: 10px }
+}
+@media (max-height: 680px) and (min-width: 580px) {
+  #room { width: min(630px, 95vw); max-height: 96dvh }
+  #room .menu-inner { padding: 15px 22px }
+  #room h2 { margin: 4px 0 12px; font-size: 34px }
+  #lobby:not([hidden]) { display: grid; gap: 6px 22px; grid-template-columns: 1fr 1fr }
+  #drivers { grid-column: 2; grid-row: 1 / span 5; margin: 0 }
+  #drivers div { padding: 9px 7px; font-size: 14px }
+  #room label { margin: 3px 0 }
+  #room-info { margin: 8px 0; font-size: 13px }
+  #room button { min-height: 36px }
+  #room select { padding: 8px }
+  #room #link { margin: 0; padding: 4px }
+  #code { font-size: 22px }
+}
+@media (max-height: 370px) {
+  #room .eyebrow { display: none }
+  #room .menu-inner { padding: 10px 16px }
+  #room h2 { font-size: 26px; margin: 0 0 5px }
+}

@@ -1,8 +1,8 @@
 # Torque Arena
 
-**Stage 2 • Steel Box practice fights**
+**Stage 3 • Online matches and arena sound**
 
-Pick two robots and fight the computer in an enclosed 18 m × 18 m arena. A round lasts up to three minutes. Win by knockout or by scoring more points. **Free drive** retains the untimed driving course with seven movable crates.
+Host a two-to-four-player match with friends, fight the CPU, or take the untimed free drive course. Steel Box is an 18 m × 18 m arena. A round lasts up to three minutes. Win by knockout or on the judges’ scorecard.
 
 ![Choosing Chopper against Roller in Steel Box](docs/practice.png)
 
@@ -17,7 +17,9 @@ npm.cmd run dev
 
 Open the local address that Vite prints, usually [http://localhost:5173](http://localhost:5173). Keep the terminal open while playing. Press Ctrl+C there to stop the server. On macOS or Linux use `npm` in place of `npm.cmd`.
 
-**First fight.** Use the arrows beside each robot to choose your yellow machine and the red CPU opponent. Press **Start fight**. Both weapons start spinning up. Turn toward your opponent, let your spinner gain speed, then attack from the side. Back away after impact to let the weapon recharge. Press C twice for an overhead view. Use the pause menu to restart or change robots.
+## Practice against the computer
+
+Use the arrows beside each robot to choose your yellow machine and the red CPU opponent. Press **Start fight**. Both weapons start spinning up. Turn toward your opponent, let your spinner gain speed, then attack from the side. Back away after impact to let the weapon recharge. Press C twice for an overhead view. Use the pause menu to restart or change robots.
 
 | Robot | Drive | Weapon | How to use it |
 | --- | --- | --- | --- |
@@ -25,6 +27,27 @@ Open the local address that Vite prints, usually [http://localhost:5173](http://
 | Roller | 2WD | Drum | Turn quickly to flank the opponent. At full spin a fast pivot lifts a tire. Avoid Chopper's forks. |
 | Chopper | 4WD | Vertical bar | Use the low forks and strong traction to lift or pin. An inverted Chopper has no recovery arm. |
 | Buzzsaw | 4WD | Vertical disc | Attack frequently with fast spin-up. The taller nose gives up leverage. Use the arm if tipped. |
+
+## Play with friends
+
+![Four drivers ready in a sample Steel Box room](docs/room.png)
+
+1. Open **Multiplayer → Create room**. The host is player 1. Choose your robot in the room.
+2. Press **Copy invite** and share the link or the six-character code with up to three friends. A link opens the game with the code filled in. Each guest presses **Join**, selects a robot and presses **Ready up**. Changing the robot clears that guest’s ready status.
+3. When everyone is ready, the host presses **Start fight**. Drive after the three-second countdown. The left bar is yours, the right bar tracks the closest opponent and the short roster shows everyone in a larger fight.
+4. After the match, the host can choose **Return to room**. Players can switch robots and ready up again. If the host leaves, the room closes.
+
+**Use a shared HTTPS address for invite links.** An address beginning with `localhost` or `127.0.0.1` only reaches the computer that opens it. For a local test, use a second browser window on the same computer. Friends running their own copy of the same version can enter the code directly.
+
+Keep the host tab visible during play. In an online game the menu brakes your robot while the fight continues. Leaving forfeits your place. After a knockout you can watch the remaining drivers from overhead. The last mobile robot wins. In a three- or four-driver decision, the judges divide each category proportionally among survivors, rounding to hundredths. Equal top totals produce a draw.
+
+The game uses the public PeerJS broker to set up WebRTC connections. The host simulates the match. There is no host migration. To use your own PeerServer, set `VITE_PEER_SERVER` to its public base URL before building or starting Vite. Use HTTPS for a hosted game. A private signaling server alone cannot fix every restricted network. Some connections require a TURN relay. Try a different connection if joining times out.
+
+## Sound
+
+Click or tap a button to enable audio. The speaker icon opens the mixer for master volume, music, effects and crowd. Press **M** to mute or restore the mix. The browser remembers the settings on this device when site storage is available. Headphones make it easier to locate an opponent by its motors or spinner.
+
+The original three-minute industrial score, [Redline](public/audio/Redline.mp3), starts with the fight and builds to a faster final minute. Pausing a solo fight brings back the filtered menu loop. Resuming picks up at the match clock. Heavy hits briefly lower the music and bring up the crowd. Each robot has a different rotor pitch driven by its actual angular velocity. Weapon damage, detached wheels, arena traps and the knockout count have their own cues.
 
 ## Controls
 
@@ -40,11 +63,12 @@ Open the local address that Vite prints, usually [http://localhost:5173](http://
 | Self-right Buzzsaw when tipped | Q | RB | Right |
 | Change view | C | X | Camera |
 | Reset free drive | R | Y | Reset |
-| Pause / resume | Esc or P | Start | Pause / Resume |
+| Mute / unmute | M | — | Speaker → Mute |
+| Pause / resume (solo) or match menu (online) | Esc or P | Start | Pause / Resume |
 | View controls | H | — | Gamepad icon |
 | Fullscreen, where supported | F | — | Fullscreen icon |
 
-The three cameras are Chase, High chase and Overhead. The chase camera rises near walls and obstacles. A red CPU arrow points toward an opponent outside the frame. On the map, yellow marks your robot, red marks the opponent and white squares mark crates. The speed display uses km/h. D, R, N and B indicate drive, reverse, neutral and brake input.
+The three cameras are Chase, High chase and Overhead. The chase camera rises near walls and obstacles. An arrow points toward an opponent outside the frame. On the map P1 is yellow, P2 red, P3 blue and P4 green. White squares mark crates. The speed display uses km/h. D, R, N and B indicate drive, reverse, neutral and brake input.
 
 If a controller is unresponsive, focus the game and press one of its buttons. Use a controller exposed by the browser with the standard Gamepad API layout. When testing on a phone, use the HTTPS link below. The touch stick and brake work together.
 
@@ -53,17 +77,17 @@ If a controller is unresponsive, focus the game and press one of its buttons. Us
 - The top bars show chassis integrity. The smaller readouts track spin speed, armor panels and wheels. Damaged tires lose grip, a damaged weapon loses top speed and broken parts come off. You can still drive and push after losing a weapon.
 - Avoid flashing traps. A yellow flash warns that a saw, hammer or flame vent is about to activate. Red means it is active. Striking a wall with a charged weapon causes recoil and wear.
 - The referee counts **10 continuous seconds** without mobility. A failed chassis, loss of every drive wheel, lack of tire contact or a persistent driving stall in open space can start the count. Recovering traction and mobility cancels it. A healthy parked robot is safe. A simultaneous count-out is a draw.
-- If both machines survive **3 minutes**, the scorecard splits **5 points for damage, 3 for aggression and 3 for control**. Damage uses actual chassis and component losses inflicted by your weapon. Aggression rewards advancing and connecting hits. Control rewards lifts and close pushes, with extra credit near the wall. Each category is divided proportionally and rounded to whole points. Equal performances split the category evenly. Equal totals are a draw. A knockout takes precedence over points.
+- In a duel, if both machines survive **3 minutes**, the scorecard splits **5 points for damage, 3 for aggression and 3 for control**. Damage uses actual chassis and component losses inflicted by your weapon. Aggression rewards advancing and connecting hits. Control rewards lifts and close pushes, with extra credit near the wall. Each category is divided proportionally and rounded to whole points. Equal performances split the category evenly. Equal totals are a draw. A knockout takes precedence over points.
 - Choose **Rematch** to restore all parts and fight again. Choose **Change robots** to pick another pairing, or **Free drive** to practice moving crates without combat.
 
 ## Put the game online for free
 
-Cloudflare Pages can host this static build on its Free plan. No separate game server or paid domain is needed for this stage. Anyone with the public URL can play an independent session. Room codes and shared matches are planned for Stage 3.
+Cloudflare Pages can host this static build on its Free plan. The build includes the game, fonts and audio. Invite links use the URL of the current site.
 
 1. From the project folder, run `npm.cmd run build`. This checks the TypeScript and creates the `dist` folder.
 2. To check that folder locally, run `npm.cmd run preview` and open the URL it prints. Use Ctrl+C to stop the preview.
 3. Sign in to the [Cloudflare dashboard](https://dash.cloudflare.com/) and open **Workers & Pages**. Choose **Create application**, then the Pages **Get started** option for dragging and dropping files.
-4. Pick a project name. Upload only the **dist** folder, with `index.html`, `licenses.txt` and `assets` at its top level. Choose **Deploy site** and complete the deployment.
+4. Pick a project name. Upload only the **dist** folder, with `index.html`, `licenses.txt`, `audio` and `assets` at its top level. Choose **Deploy site** and complete the deployment.
 5. Open the resulting `https://<your-project>.pages.dev` address and share it. To publish an update, rebuild locally and choose **Create a new deployment** for the same Pages project. Select production and upload the new `dist` folder.
 
 Cloudflare documents [Direct Upload](https://developers.cloudflare.com/pages/get-started/direct-upload/) and its [free plan limits](https://developers.cloudflare.com/pages/platform/limits/). A Direct Upload project cannot later be converted to Git integration. If you want automatic deployment on every push, choose a Git-connected Pages project from the start and use `npm run build` with output directory `dist`.
@@ -74,16 +98,21 @@ Cloudflare documents [Direct Upload](https://developers.cloudflare.com/pages/get
 npm.cmd test
 npm.cmd run build
 npm.cmd run test:browser
+npm.cmd run test:rooms
 ```
 
-The tests check driving, contact and sleep, weapon energy and sweeps, component loss, recoil, gyro tilt, self-righting, hazards, a computer attack, the full time limit and the knockout count. The browser suite starts a temporary local preview of `dist`, then uses installed Chrome and Playwright to test robot selection, a knockout, pause, rematch, free drive, keyboard input, simulated gamepad input and touch gestures. It writes screenshots to `.validation`. To use installed Edge instead, set `$env:BROWSER_CHANNEL = 'msedge'` before launching the browser suite.
+The tests check driving, contact and sleep, weapon energy and sweeps, component loss, recoil, gyro tilt, self-righting, hazards, a computer attack, the full time limit and the knockout count. They also verify multiplayer elimination, scoring, packet validation, remote interpolation, local prediction, reconciliation and debris replication. The browser suite starts a temporary local preview of `dist`, then uses installed Chrome and Playwright to test robot selection, a knockout, pause, rematch, free drive, keyboard input, simulated gamepad input and touch gestures. It measures the final audio output and checks muting and the saved mixer level. It writes screenshots to `.validation`. To use installed Edge instead, set `$env:BROWSER_CHANNEL = 'msedge'` before launching the browser suite.
+
+The room suite creates its own temporary PeerServer on the loopback interface, builds into `.validation` and connects four isolated Chrome sessions over real WebRTC data channels. It checks invites, seat assignments, host-side steering, disconnects, forfeits and lobby reset. This test does not use the public broker.
 
 ## Project guide
 
 - [Simulation](src/simulation.ts) runs Rapier with continuous collision detection at a fixed 60 Hz. Each [robot](src/robot.ts) starts at 108 kg. Differential impulses act at the tire contact points.
 - [Weapon sweeps](src/weapons.ts) trace successive positions of sample spheres along the rotating cutters in the moving opponent's local frame. The [combat simulation](src/combat.ts) converts stored energy `E = ½ I ω²` into separation impulses, recoil and damage. The geometry, component hit zones, energy transfer factors and assisted recovery impulse are gameplay approximations. The CPU uses the same drive commands as the player.
 - [Input](src/input.ts) maps devices to throttle, steering and brake. [The game loop](src/main.ts) advances the simulation and handles pause, resume and reset.
+- [Networking](src/net/room.ts) accepts guests’ controls, sends host state about 20 times per second and keeps the room alive. [The guest simulation](src/net/state.ts) interpolates other drivers with a 75 ms buffer and replays unacknowledged inputs after each correction.
+- [Audio](src/audio.ts) uses Web Audio for motor synthesis, spatial positioning, impact layering and mixing. The original score, steel sounds and crowd recordings were generated for Torque Arena with Sound and encoded as MP3.
 - [Rendering](src/graphics/view.ts) interpolates physics poses for Three.js. [The arena](src/graphics/arena.ts), [floor](src/graphics/floor.ts) and [robot](src/graphics/rig.ts) use simple geometry and procedural textures. The fonts and physics runtime ship with the site.
-- The production build includes the licenses for Three.js, Rapier and the bundled fonts in `dist/licenses.txt`.
+- The production build includes the licenses for Three.js, Rapier, PeerJS, its dependencies and the bundled fonts in `dist/licenses.txt`.
 
 The 60 Hz simulation rate is independent of display frame rate. Actual graphics performance depends on the browser and GPU. If the arena fails to start, check that WebGL 2 is available and hardware acceleration is enabled. Use the Vite or HTTPS address to load the game. Opening the HTML file directly can block module loading.

@@ -17,7 +17,11 @@ export class Simulation {
   readonly crates: RAPIER.RigidBody[] = []
   private readonly floor: RAPIER.Collider
 
-  constructor(models?: [Model, Model]) {
+  readonly localIndex: number
+
+  constructor(models?: Model[], localIndex = 0) {
+    this.localIndex = localIndex
+    if (models && (models.length < 2 || models.length > 4 || !models[localIndex])) throw new RangeError('Invalid lineup')
     const { world } = this
     world.timestep = STEP
     world.numSolverIterations = 8
@@ -31,10 +35,12 @@ export class Simulation {
       boundary(cuboid(HALF + 0.4, 3, 0.2).setTranslation(0, 2.9, wall).setRestitution(0.25))
       boundary(cuboid(0.2, 3, HALF).setTranslation(wall, 2.9, 0).setRestitution(0.25))
     }
-    this.player = new Robot(world, models?.[0])
     if (models) {
-      this.combat = new Combat(world, this.player, new Robot(world, models[1]))
+      const bots = models.map(model => new Robot(world, model))
+      this.player = bots[localIndex]
+      this.combat = new Combat(world, bots)
     } else {
+      this.player = new Robot(world)
       const half = BOX_SIZE / 2 - 0.025
       this.crates = CRATES.map(() => {
         const body = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setCcdEnabled(true))
@@ -61,7 +67,23 @@ export class Simulation {
     })
     this.world.step()
     this.player.sync()
-    this.combat?.robots[1].sync()
+    this.combat?.robots.forEach(bot => bot.sync())
+  }
+
+  multiplayer(commands: Drive[]) {
+    this.combat!.advance(this.floor, commands)
+  }
+
+  // Guests predict local driving and rotor motion. Scoring, damage, and
+  // elimination are exclusively applied from host snapshots.
+  predict(input: Drive) {
+    const robot = this.player
+    if (robot.out) return
+    robot.spool(input)
+    robot.drive(this.world, this.floor, input, true)
+    this.world.step()
+    robot.angle += robot.omega * STEP
+    robot.sync()
   }
 
   step(input: Drive, opponent?: Drive) {

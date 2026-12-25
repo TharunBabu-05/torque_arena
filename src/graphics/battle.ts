@@ -144,7 +144,7 @@ export class BattleEffects {
   }
 
   draw(scene: T.Scene, combat: Combat, machines: Machine[], alpha: number) {
-    const machine = (bot: Robot) => machines[bot === combat.robots[0] ? 0 : 1]
+    const machine = (bot: Robot) => machines[combat.robots.indexOf(bot)]
     this.fixtures.draw(combat.tick)
     for (; this.seen < combat.impacts.length; this.seen++) {
       const hit = combat.impacts[this.seen]

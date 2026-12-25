@@ -17,14 +17,53 @@
           <svg viewBox="0 0 24 24"><path d="M12 2 22 7.5v10L12 23 2 17.5v-10ZM2 7.5l10 5.4 10-5.4M12 13v10"/></svg>
           <b>Steel Box</b><div class="divider"></div><span class="status">Practice</span>
         </div>
+        <button class="setup-only" id="online"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2 20v-1a6 6 0 0114 0v1M16 5a3.5 3.5 0 010 7M18 14a6 6 0 014 6"/></svg>Multiplayer</button>
         <nav aria-label="Game actions">
           <button id="free" class="setup-only">Free drive</button>
           <button id="practice" class="free-only">Battle</button>
+          <button id="sound" title="Audio settings (M to mute)" aria-label="Audio settings"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3z"/><path class="waves" d="M16 8a6 6 0 010 8M19 5a10 10 0 010 14"/><path class="silence" d="m16 9 6 6m0-6-6 6"/></svg></button>
           <button id="controls" title="Controls (H)" aria-label="Show controls"><svg viewBox="0 0 24 24"><path d="M7.2 5.8h9.6q3.1 0 4.1 4.5l1.2 5.2c.8 4-2.5 5.6-5 2L15.3 15H8.7l-1.8 2.5c-2.5 3.6-5.8 2-5-2l1.2-5.2q1-4.5 4.1-4.5ZM6 10.4h4M8 8.4v4M15 11.4h.2M17.8 9.3h.2"/></svg></button>
           <button id="fullscreen" title="Fullscreen (F)" aria-label="Toggle fullscreen"><svg viewBox="0 0 24 24"><path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/></svg></button>
           <button id="pause" title="Pause (Esc)" aria-label="Pause"><svg viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></button>
         </nav>
       </header>
+      <dialog id="mixer" aria-label="Audio settings">
+        <div class="menu-inner">
+          <div class="eyebrow">Torque Arena</div><h2>Audio</h2>
+          <div class="now-playing"><span>Original score</span> Redline</div>
+          <label>Master <input type="range" id="master" min="0" max="100"><output></output></label>
+          <label>Music <input type="range" id="music" min="0" max="100"><output></output></label>
+          <label>Effects <input type="range" id="effects" min="0" max="100"><output></output></label>
+          <label>Crowd <input type="range" id="crowd" min="0" max="100"><output></output></label>
+          <p role="status" id="audio-status"></p>
+          <div class="menu-actions"><button id="mute">Mute</button><button class="primary" id="audio-done">Done</button></div>
+        </div>
+      </dialog>
+      <dialog id="room" aria-labelledby="room-title">
+        <div class="menu-inner">
+          <div class="eyebrow">Steel Box &nbsp; / &nbsp; 2–4 players</div>
+          <h2 id="room-title">Multiplayer</h2>
+          <section id="connect">
+            <button id="create-room" class="primary">Create room</button>
+            <form id="join-form">
+              <label for="room-code">Join with a room code</label>
+              <div><input id="room-code" required minlength="6" maxlength="6" pattern="[a-zA-Z2-9]{6}" autocomplete="off" placeholder="ABC234"><button id="join-room">Join</button></div>
+            </form>
+          </section>
+          <section id="lobby" hidden>
+            <div class="invite"><strong id="code"></strong><button id="copy">Copy invite</button></div>
+            <input id="link" aria-label="Invite link" readonly hidden>
+            <label for="model">Your robot</label>
+            <select id="model"></select>
+            <div id="drivers"></div>
+            <button class="primary" id="ready"></button>
+          </section>
+          <p role="status" id="room-info"></p>
+          <button id="leave">Back</button>
+        </div>
+      </dialog>
+      <div id="others"></div>
+      <div id="start-count" hidden></div>
       <section class="setup-only" id="selection" aria-label="Choose robots">
         <div class="versus"><span>VS</span></div>
         <div class="picker" id="yellow">
@@ -64,7 +103,7 @@
         </div>
       </section>
       <div class="fight-only" id="count" role="status"></div>
-      <div class="fight-only" id="bearing" hidden>CPU <span>➤</span></div>
+      <div class="fight-only" id="bearing" hidden><b id="target">CPU</b> <span>➤</span></div>
       <div class="telemetry">
         <div class="readout"><strong id="speed">00</strong><span>KM/H</span><b id="gear">N</b></div>
         <div class="meter"><div id="fill"></div></div>
@@ -109,7 +148,7 @@
           <div class="eyebrow" id="reason"></div>
           <h2 id="outcome"></h2>
           <table>
-            <thead><tr><th>You</th><th>Scorecard</th><th>CPU</th></tr></thead>
+            <thead><tr id="columns"></tr></thead>
             <tbody id="scores"></tbody>
           </table>
           <button id="rematch">Rematch</button>

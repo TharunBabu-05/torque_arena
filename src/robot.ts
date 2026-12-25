@@ -52,7 +52,7 @@ export class Robot {
   private readonly velocity = new Vector3()
   private readonly impulse = new Vector3()
   private readonly contact = new Vector3()
-  private steer = 0
+  steer = 0
   hull = 100
   weapon = 100
   enabled = true
@@ -66,6 +66,7 @@ export class Robot {
   aggression = 0
   control = 0
   hits = 0
+  out = false
 
   constructor(world: RAPIER.World, model?: Model) {
     this.model = model ?? 'Chopper'
@@ -108,6 +109,8 @@ export class Robot {
     this.armor.fill(100)
     this.hull = this.weapon = 100
     this.enabled = true
+    this.out = false
+    this.body.setEnabled(true)
     this.angle = this.omega = this.cooldown = this.steer = this.armTime = 0
     this.immobilized = this.grounded = this.damage = this.aggression = this.control = this.hits = 0
     this.sync()

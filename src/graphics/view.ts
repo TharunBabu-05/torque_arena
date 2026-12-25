@@ -43,6 +43,8 @@ class Actor {
     this.shade.material.dispose()
   }
 
+  shadowVisible(show: boolean) { this.shade.visible = show }
+
   draw(alpha: number) {
     const { node } = this
     this.body.translation(node.position)
@@ -66,7 +68,9 @@ class Actor {
 export class View {
   readonly renderer: T.WebGLRenderer
   private readonly scene = new T.Scene()
-  private readonly camera = new T.PerspectiveCamera(52, 1, 0.035, 68)
+  readonly camera = new T.PerspectiveCamera(52, 1, 0.035, 68)
+  private localIndex = 0
+  rival = 1
   private readonly models = new Map<string, Machine>()
   private readonly effects = new BattleEffects(this.scene)
   private readonly crate = crateModel()
@@ -97,7 +101,7 @@ export class View {
     const key = new T.DirectionalLight(0xfff4df, 2.15)
     key.position.set(-5, 12, -4.5)
     key.castShadow = true
-    key.shadow.mapSize.set(2048, 2048)
+    key.shadow.mapSize.setScalar(innerWidth <= 820 ? 1024 : 2048)
     Object.assign(key.shadow.camera, { left: -13, right: 13, top: 13, bottom: -13, near: 0.1, far: 32 })
     key.shadow.normalBias = 0.013
     key.shadow.bias = -0.00018
@@ -111,14 +115,17 @@ export class View {
   }
 
   load(sim: Simulation) {
+    this.localIndex = sim.localIndex
+    this.rival = sim.localIndex === 0 ? 1 : 0
     this.effects.clear()
     this.actors.forEach(actor => actor.remove())
     this.actors.length = 0
     const robots = sim.combat?.robots ?? [sim.player]
     this.machines = robots.map((robot, i) => {
       const id = sim.combat ? robot.model + i : 'drive'
-      if (!this.models.has(id)) this.models.set(id, rig(sim.combat ? robot.model : undefined, i === 1))
+      if (!this.models.has(id)) this.models.set(id, rig(sim.combat ? robot.model : undefined, i))
       const model = this.models.get(id)!
+      model.body.visible = true
       this.actors.push(new Actor(this.scene, robot.body, model.body, 1.35, 0.215))
       return model
     })
@@ -143,7 +150,7 @@ export class View {
   reset(sim: Simulation) {
     this.effects.clear()
     this.save(sim)
-    this.yaw = 0
+    this.yaw = [0, Math.PI, -Math.PI / 2, Math.PI / 2][this.localIndex]
     this.arm = 3.4
     this.clearance = 0
   }
@@ -151,7 +158,7 @@ export class View {
   private follow(dt: number, speed: number) {
     const camera = this.camera
     const aspect = camera.aspect
-    const { node, heading } = this.actors[0]
+    const { node, heading } = this.actors[this.localIndex]
     const pos = node.position
     const turn = heading - this.yaw
     this.yaw += Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-10 * dt))
@@ -173,7 +180,8 @@ export class View {
       this.arm = Math.min(limit, T.MathUtils.damp(this.arm, Math.min(distance, limit), 10, dt))
       // Look over crates behind the robot as it reverses or pivots.
       let obstruction = 0
-      for (let i = 1; i < this.actors.length; i++) {
+      for (let i = 0; i < this.actors.length; i++) {
+        if (i === this.localIndex || !this.actors[i].node.visible) continue
         const crate = this.actors[i].node.position
         const x = crate.x - pos.x
         const z = crate.z - pos.z
@@ -230,10 +238,10 @@ export class View {
 
   rivalBearing() {
     if (this.mode === 2) return null
-    const target = this.actors[1].node.position
+    const target = this.actors[this.rival].node.position
     this.target.copy(target).project(this.camera)
     if (this.target.z < 1 && Math.abs(this.target.x) < 0.93 && Math.abs(this.target.y) < 0.87) return null
-    this.target.subVectors(target, this.actors[0].node.position)
+    this.target.subVectors(target, this.actors[this.localIndex].node.position)
     const angle = Math.atan2(this.target.x, -this.target.z) + this.yaw
     return Math.atan2(Math.sin(angle), Math.cos(angle))
   }
@@ -242,7 +250,19 @@ export class View {
     this.effects.fixtures.root.visible = !!sim.combat && !this.preview
     for (const actor of this.actors) actor.draw(alpha)
     const robots = sim.combat?.robots ?? [sim.player]
-    robots.forEach((robot, i) => this.machine(robot, i, alpha))
+    let closest = Infinity
+    robots.forEach((robot, i) => {
+      const actor = this.actors[i]
+      actor.node.visible = !robot.out
+      actor.shadowVisible(actor.node.visible)
+      const distance = robot.position.distanceToSquared(sim.player.position)
+      if (i !== sim.localIndex && !robot.out && distance < closest) {
+        closest = distance
+        this.rival = i
+      }
+      this.machine(robot, i, alpha)
+    })
+    if (sim.player.out) this.mode = 2
     if (this.preview) {
       this.lineup()
     } else {

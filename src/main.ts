@@ -1,5 +1,8 @@
 import './style.css'
 import './match.css'
+import './online.css'
+import { Lobby } from './net/lobby'
+import { Sound } from './audio'
 import RAPIER from '@dimforge/rapier3d-compat'
 import { Simulation, STEP } from './simulation'
 import { roster, specs, type Model } from './robot'
@@ -23,7 +26,17 @@ async function start() {
   let sim = new Simulation(models)
   const view = new View(canvas, sim)
   const input = new Input(inputAction)
+  const sound = new Sound()
+  const mixer = document.querySelector<HTMLDialogElement>('#mixer')!
+  const lobby = new Lobby(() => models[0], (lineup, slot) => {
+    load('fight', lineup, slot)
+    return sim
+  }, () => load('setup'))
+  mixer.addEventListener('close', () => { input.clear(); previous = performance.now(); sound.pause(false) })
+  element('sound').addEventListener('click', () => { input.clear(); sound.pause(!lobby.playing) })
   let previous = performance.now()
+  let onlineTimer = 0
+  let lastStep = 0
   let accumulator = 0
   let settleTime = 0
   let dirty = true
@@ -38,10 +51,17 @@ async function start() {
     element('help').hidden = element('restart').hidden = element('change').hidden = view.preview
     element('resume').textContent = view.preview ? 'Back' : 'Resume'
     element('restart').textContent = sim.combat ? 'Restart fight' : 'Reset arena'
+    element('change').textContent = lobby.playing ? (lobby.room?.host ? 'End room' : 'Leave match') : 'Change robots'
+    if (lobby.playing) {
+      element('mode').textContent = 'Online / Match in progress'
+      element('restart').hidden = true
+      if (!show) element('heading').textContent = 'Match menu'
+    }
   }
 
   function pause(showHelp = false) {
     input.clear()
+    sound.pause(!lobby.playing)
     toggleHelp(showHelp)
     if (!menu.open) menu.showModal()
     element('resume').focus({ preventScroll: true })
@@ -50,32 +70,38 @@ async function start() {
 
   function resume() {
     menu.close()
+    sound.pause(false)
     input.clear()
     previous = performance.now()
   }
 
-  function reset() {
+  function reset(announce = true) {
     sim.reset()
     view.reset(sim)
     accumulator = settleTime = 0
     weapon = true
     right = false
     dirty = true
-    message(sim.combat ? 'Fight!' : 'Arena reset')
+    sound.mode(view.preview ? 'setup' : sim.combat ? 'fight' : 'free')
+    if (announce) message(sim.combat ? 'Fight!' : 'Arena reset')
   }
 
-  function load(mode: 'setup' | 'free' | 'fight') {
+  function load(mode: 'setup' | 'free' | 'fight', lineup?: Model[], slot = 0) {
     resume()
     result.close()
+    mixer.close()
     element('game').className = mode
-    document.querySelector('.status')!.textContent = mode === 'free' ? 'Free drive' : 'Practice'
+    document.querySelector('.status')!.textContent = mode === 'free' ? 'Free drive' : lineup ? 'Online' : 'Practice'
     element('notice').classList.remove('visible')
     element('count').textContent = ''
+    element('others').textContent = ''
+    element('start-count').hidden = true
     view.preview = mode === 'setup'
-    const same = mode === 'free' ? !sim.combat : sim.combat?.robots.every((bot, i) => bot.model === models[i])
+    const same = mode === 'free' ? !sim.combat : !lineup && sim.localIndex === 0 &&
+      sim.combat?.robots.length === 2 && sim.combat.robots.every((bot, i) => bot.model === models[i])
     if (!same) {
       const old = sim
-      sim = new Simulation(mode === 'free' ? undefined : models)
+      sim = new Simulation(mode === 'free' ? undefined : lineup ?? models, slot)
       view.load(sim)
       old.world.free()
     }
@@ -86,8 +112,16 @@ async function start() {
       element(id + 'info').textContent = specs[model].label + '  /  ' + specs[model].drive + 'WD'
     })
     view.mode = 0
-    reset()
-    if (mode !== 'fight') element('notice').classList.remove('visible')
+    reset(mode === 'fight' && !lineup)
+    window.clearInterval(onlineTimer)
+    if (lineup) {
+      lastStep = performance.now()
+      onlineTimer = window.setInterval(advanceRoom, 1000 * STEP)
+    }
+    element('rematch').textContent = lineup ? 'Return to room' : 'Rematch'
+    element('rematch').hidden = !!lineup && slot !== 0
+    element('choose').textContent = lineup ? (slot === 0 ? 'Close room' : 'Leave room') : 'Change robots'
+    element('drive').hidden = !!lineup
   }
 
   async function fullscreen() {
@@ -100,7 +134,13 @@ async function start() {
   }
 
   function inputAction(action: Action) {
+    if (mixer.open || document.querySelector('#room[open]')) return
     if (result.open) {
+      if (lobby.playing) {
+        if (action === 'fight') lobby.room?.lobby()
+        if (action === 'pause') lobby.leave()
+        return
+      }
       if (action === 'fight') load('fight')
       else if (action === 'pause') load('setup')
       return
@@ -137,42 +177,84 @@ async function start() {
   }
   if (!document.fullscreenEnabled) element('fullscreen').remove()
   element('free').onclick = element('drive').onclick = () => load('free')
-  element('change').onclick = element('choose').onclick = element('practice').onclick = () => load('setup')
-  element('rematch').onclick = () => load('fight')
+  const exit = () => lobby.playing ? lobby.leave() : load('setup')
+  element('change').onclick = element('choose').onclick = element('practice').onclick = exit
+  element('rematch').onclick = () => lobby.playing ? lobby.room?.lobby() : load('fight')
   element('help').onclick = () => toggleHelp(!!element('instructions').hidden)
   element('resume').onclick = resume
   element('restart').onclick = () => { reset(); resume() }
   menu.oncancel = e => { e.preventDefault(); resume() }
-  result.oncancel = e => { e.preventDefault(); load('setup') }
+  result.oncancel = e => { e.preventDefault(); exit() }
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden && !menu.open && !result.open && !view.preview) pause()
+    if (document.hidden && !menu.open && !mixer.open && !result.open && !view.preview && !lobby.playing) pause()
   })
   window.addEventListener('resize', () => {
     view.resize()
     view.draw(sim, accumulator / STEP, 0)
   })
 
-  function tick(now: number) {
+  function controls() {
     const drive = input.read()
+    if (menu.open || mixer.open) { drive.throttle = drive.turn = 0; drive.brake = true }
+    return drive
+  }
+
+  // Keep network input, simulation and snapshot delivery moving between
+  // expensive draws. Both the timer and the renderer share one fixed-step clock.
+  function advanceRoom() {
+    const room = lobby.playing ? lobby.room : undefined
+    if (!room || result.open) return
+    const now = performance.now()
+    accumulator += Math.min(0.25, (now - lastStep) / 1000)
+    lastStep = now
+    if (accumulator >= STEP) {
+      const drive = controls()
+      while (accumulator >= STEP && !sim.combat?.result) {
+        view.save(sim)
+        room.step({ ...drive, weapon, right }, now)
+        right = false
+        accumulator -= STEP
+      }
+    }
+    room.flush(now)
+  }
+
+  function tick(now: number) {
+    const drive = controls()
+    const room = lobby.playing ? lobby.room : undefined
+    const blocked = menu.open || mixer.open
     const dt = Math.max(0, Math.min(0.25, (now - previous) / 1000))
     previous = now
     if (drive.throttle || drive.turn || drive.brake || !sim.resting) settleTime = 0
     if (view.preview) {
       if (dirty) view.draw(sim, 1, 0)
       dirty = false
-    } else if (!menu.open && !result.open && settleTime < 0.7) {
+    } else if ((!blocked || room) && !result.open && settleTime < 0.7) {
       settleTime += dt
-      accumulator += dt
-      while (accumulator >= STEP && !sim.combat?.result) {
-        view.save(sim)
-        sim.step({ ...drive, weapon, right })
-        right = false
-        accumulator -= STEP
+      if (room) advanceRoom()
+      else {
+        accumulator += dt
+        while (accumulator >= STEP && !sim.combat?.result) {
+          view.save(sim)
+          sim.step({ ...drive, weapon, right })
+          right = false
+          accumulator -= STEP
+        }
       }
+      const countdown = room?.countdown ?? 0
+      element('start-count').hidden = !countdown
+      if (countdown) element('start-count').textContent = String(Math.ceil(countdown / 60))
       if (sim.combat?.result) accumulator = 0
-      view.draw(sim, sim.combat?.result ? 1 : accumulator / STEP, dt)
-      telemetry(sim, drive, view)
-      if (sim.combat?.result) showResult(sim.combat)
+      view.draw(sim, sim.combat?.result || (room && !room.host) ? 1 : accumulator / STEP, dt)
+      telemetry(sim, drive, view, !!room)
+      sound.update(sim, view.camera, countdown)
+      if (sim.combat?.result) {
+        window.clearInterval(onlineTimer)
+        menu.close()
+        mixer.close()
+        sound.mode('result', sim.combat.result.winner === sim.player)
+        showResult(sim.combat, sim.localIndex, !!room)
+      }
     }
     requestAnimationFrame(tick)
   }

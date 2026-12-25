@@ -4,9 +4,10 @@ import { type Model, RADIUS, specs, TWO_WHEELS, WHEELS } from '../robot'
 import { equipment } from './equipment'
 import { batch, box, drawing, flare, lit, paint, panel, randomSource, texture } from './parts'
 
-function deck(cpu: boolean) {
+export const colors = ['#ffaf05', '#ff3846', '#28cfff', '#71ef91']
+function deck(slot: number) {
   const ctx = drawing(512, 768)
-  ctx.fillStyle = cpu ? '#ff3846' : '#ffaf05'
+  ctx.fillStyle = colors[slot]
   ctx.fillRect(0, 0, 512, 768)
   ctx.fillStyle = '#11151b'
   for (const x of [52, 428]) {
@@ -15,7 +16,7 @@ function deck(cpu: boolean) {
   }
   ctx.font = 'italic 900 292px "Barlow Condensed"'
   ctx.textAlign = 'center'
-  ctx.fillText(cpu ? '02' : '01', 244, 448)
+  ctx.fillText('0' + (slot + 1), 244, 448)
   ctx.fillRect(139, 484, 236, 10)
   const random = randomSource(7)
   for (let i = 0; i < 1700; i++) {
@@ -25,12 +26,12 @@ function deck(cpu: boolean) {
   return new T.MeshStandardMaterial({ map: texture(ctx), metalness: 0.22, roughness: 0.34 })
 }
 
-export function rig(model?: Model, cpu = false) {
+export function rig(model?: Model, slot = 0) {
   const body = new T.Group()
   const black = paint(0x161a20, 0.52)
   const alloy = paint(0x8793a1, 0.62, 0.28)
   const dark = paint(0x07090c, 0.2)
-  const yellow = paint(cpu ? 0xff3846 : 0xffaf05, 0.22, 0.34)
+  const yellow = paint(new T.Color(colors[slot]).getHex(), 0.22, 0.34)
   const red = lit(0xff2810)
   const white = lit(0xfdffff)
   const rubber = paint(0x11141a, 0.08, 0.88)
@@ -45,7 +46,7 @@ export function rig(model?: Model, cpu = false) {
   box(body, yellow, 0.96, 0.095, 1.34, 0, 0.128, -0.012, 0.028)
   box(body, dark, 0.726, 0.035, 1.266, 0, 0.17, 0, 0.016)
   box(body, yellow, 0.7, 0.05, 1.24, 0, 0.18, 0, 0.015)
-  panel(body, deck(cpu), 0.675, 1.21, 0, 0.2055, 0).rotation.x = -Math.PI / 2
+  panel(body, deck(slot), 0.675, 1.21, 0, 0.2055, 0).rotation.x = -Math.PI / 2
   const plates = [new T.Group(), new T.Group()]
   body.add(...plates)
   for (const z of [-0.69, 0.69]) {

@@ -20,6 +20,35 @@ try {
     if (!response.ok()) errors.push(response.url() + ' ' + response.status())
   })
   const url = 'http://127.0.0.1:' + server.httpServer.address().port
+  // Tap the final mix after the limiter, before the physical output device.
+  await page.addInitScript(() => {
+    const connect = AudioNode.prototype.connect
+    const decode = AudioContext.prototype.decodeAudioData
+    const start = AudioBufferSourceNode.prototype.start
+    window.scoreOffsets = []
+    AudioBufferSourceNode.prototype.start = function (...args) {
+      if (Math.abs(this.buffer?.duration - 180) < 0.1 && !this.loop) window.scoreOffsets.push(args[1])
+      return start.apply(this, args)
+    }
+    window.decoded = 0
+    AudioContext.prototype.decodeAudioData = async function (...args) {
+      const buffer = await decode.apply(this, args)
+      if (buffer.duration > 10) window.decoded++
+      return buffer
+    }
+    AudioNode.prototype.connect = function (destination, ...args) {
+      if (destination === this.context.destination) {
+        const meter = this.context.createAnalyser()
+        const samples = new Float32Array(meter.fftSize)
+        connect.call(this, meter)
+        window.peak = () => {
+          meter.getFloatTimeDomainData(samples)
+          return Math.max(...samples.map(Math.abs))
+        }
+      }
+      return connect.call(this, destination, ...args)
+    }
+  })
   await page.goto(url)
   await page.waitForSelector('#loading', { state: 'detached' })
   await page.evaluate(() => document.fonts.ready)
@@ -30,6 +59,19 @@ try {
   const click = selector => page.locator(selector).click()
   const shot = name => page.screenshot({ path: '.validation/' + name + '.png' })
   const key = page.keyboard
+  await click('#sound')
+  await page.waitForFunction(() => window.decoded === 3 && window.peak() > 0.005)
+  await page.focus('#music')
+  await key.press('ArrowRight')
+  assert.equal(await page.inputValue('#music'), '51')
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('torque-audio')).values[1]), 51)
+  await key.press('m')
+  assert.equal(await page.textContent('#mute'), 'Unmute')
+  await page.waitForFunction(() => window.peak() < 0.0001)
+  await click('#mute')
+  await page.waitForFunction(() => window.peak() > 0.005)
+  await click('#audio-done')
+  console.log('All three audio files decoded, output audible, mixer saved, mute and unmute passed')
   assert.equal(await page.textContent('#p-name'), 'Chopper')
   assert.equal(await page.textContent('#b-name'), 'Roller')
   await click('#p-next')
@@ -45,11 +87,17 @@ try {
     document.querySelector('#weapon').click()
   })
   await page.waitForFunction(() => document.querySelector('#power').textContent === 'Spin off')
+  await page.waitForFunction(() => window.scoreOffsets.length === 1)
+  await page.waitForFunction(() => document.querySelector('#clock').textContent !== '03:00')
   await key.press('Escape')
   const atPause = await page.textContent('#clock')
   await page.waitForTimeout(1100)
   assert.equal(await page.textContent('#clock'), atPause)
   await click('#resume')
+  await page.waitForFunction(() => window.scoreOffsets.length === 2)
+  const [begin, resume] = await page.evaluate(() => window.scoreOffsets)
+  assert.ok(begin < 1 && resume >= 1 && resume < 4)
+  console.log('Three-minute score started and resumed in sync with the match')
   await page.waitForFunction(() => document.querySelector('#p-hp').innerText !== '100%')
   await page.waitForSelector('#count:not(:empty)', { timeout: 60000 })
   await page.waitForSelector('#result[open]', { timeout: 90000 })

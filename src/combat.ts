@@ -29,7 +29,7 @@ export interface Fragment {
 }
 
 export interface Result {
-  reason: 'Knockout' | 'Double knockout' | 'Decision'
+  reason: 'Knockout' | 'Double knockout' | 'Decision' | 'Forfeit'
   winner: Robot | null
   scores: number[][]
 }
@@ -75,19 +75,20 @@ export class Driver {
 }
 
 export class Combat {
-  readonly robots: [Robot, Robot]
+  readonly robots: Robot[]
   readonly world: RAPIER.World
   readonly fragments: Fragment[] = []
   readonly impacts: Impact[] = []
   private readonly sweeps: Sweep[]
-  private readonly lastHazard = [-100, -100]
+  private readonly lastHazard: number[]
   private driver = new Driver()
   tick = 0
   result: Result | null = null
 
-  constructor(world: RAPIER.World, player: Robot, cpu: Robot) {
+  constructor(world: RAPIER.World, robots: Robot[]) {
     this.world = world
-    this.robots = [player, cpu]
+    this.robots = robots
+    this.lastHazard = robots.map(() => -100)
     this.sweeps = this.robots.map(robot => new Sweep(robot))
   }
 
@@ -100,9 +101,11 @@ export class Combat {
     this.result = null
     this.robots[0].reset(0, 5.1, 0)
     this.robots[1].reset(0, -5.1, Math.PI)
+    this.robots[2]?.reset(-5.1, 0, -Math.PI / 2)
+    this.robots[3]?.reset(5.1, 0, Math.PI / 2)
   }
 
-  private detach(target: Robot, part: Contact['part'], index: number) {
+  detach(target: Robot, part: Contact['part'], index: number) {
     const { spec } = target
     const local = part === 'wheel' ? new Vector3(target.layout[index][0], 0, target.layout[index][1])
       : part === 'armor' ? new Vector3(index ? 0.4 : -0.4, 0.19, 0) : new Vector3(0, spec.y, spec.z)
@@ -222,9 +225,14 @@ export class Combat {
   step(floor: RAPIER.Collider, player: Drive, opponent?: Drive) {
     if (this.result) return
     const [a, b] = this.robots
-    const commands = [player, opponent ?? this.driver.input(b, a)]
+    this.advance(floor, [player, opponent ?? this.driver.input(b, a)])
+  }
+
+  advance(floor: RAPIER.Collider, commands: Drive[]) {
+    if (this.result) return
     this.tick++
     this.robots.forEach((robot, i) => {
+      if (robot.out) return
       this.sweeps[i].save()
       robot.spool(commands[i])
       robot.drive(this.world, floor, commands[i], true)
@@ -233,9 +241,18 @@ export class Combat {
     this.robots.forEach(robot => robot.sync())
     // Resolve both sweeps from the same pre-impact state, including a
     // simultaneous clash even if the first contact breaks the other spinner.
-    const hits = this.sweeps.map((s, i) => s.find(this.sweeps[1 - i]))
-    const walls = this.sweeps.map((s, i) => hits[i] ? undefined : s.wall())
-    const energies = [a.energy, b.energy]
+    const rivals = this.robots.map(bot => this.robots
+      .filter(other => other !== bot && !other.out)
+      .sort((a, b) => bot.position.distanceToSquared(a.position) - bot.position.distanceToSquared(b.position)))
+    const hits = this.sweeps.map((s, i) => {
+      if (s.robot.out) return
+      for (const other of rivals[i]) {
+        const contact = s.find(this.sweeps[this.robots.indexOf(other)])
+        if (contact) return { contact, other }
+      }
+    })
+    const walls = this.sweeps.map((s, i) => hits[i] || s.robot.out ? undefined : s.wall())
+    const energies = this.robots.map(bot => bot.energy)
     this.robots.forEach((robot, i) => {
       robot.angle += robot.omega * STEP
       if (hits[i] || walls[i]) {
@@ -253,21 +270,46 @@ export class Combat {
       }
     })
     hits.forEach((hit, i) => {
-      if (hit) this.strike(this.robots[i], this.robots[1 - i], hit, energies[i])
+      if (hit) this.strike(this.robots[i], hit.other, hit.contact, energies[i])
     })
     this.robots.forEach((bot, i) => {
+      if (bot.out || !rivals[i].length) return
       this.arenaDamage(bot, i)
-      this.judge(bot, this.robots[1 - i], commands[i])
+      this.judge(bot, rivals[i][0], commands[i])
     })
-    const outA = a.immobilized >= COUNT_OUT
-    const outB = b.immobilized >= COUNT_OUT
-    if (outA || outB || this.tick >= ROUND) {
-      const rows = scores(a, b)
-      const margin = rows.reduce((sum, [x, y]) => sum + x - y, 0)
-      const winner = outA || outB ? (outA === outB ? null : outA ? b : a)
-        : margin === 0 ? null : margin > 0 ? a : b
-      const reason = outA && outB ? 'Double knockout' : outA || outB ? 'Knockout' : 'Decision'
-      this.result = { reason, winner, scores: rows }
+    for (const bot of this.robots) {
+      if (!bot.out && bot.immobilized >= COUNT_OUT) this.eliminate(bot)
     }
+    this.finish(false)
+  }
+
+  forfeit(slot: number) {
+    if (this.result || !this.robots[slot] || this.robots[slot].out) return
+    this.eliminate(this.robots[slot])
+    this.finish(true)
+  }
+
+  private eliminate(bot: Robot) {
+    bot.out = true
+    bot.omega = 0
+    bot.enabled = false
+    bot.body.setEnabled(false)
+  }
+
+  private finish(forfeit: boolean) {
+    const alive = this.robots.filter(bot => !bot.out)
+    if (alive.length > 1 && this.tick < ROUND) return
+    const rows = this.robots.length === 2 ? scores(this.robots[0], this.robots[1])
+      : (['damage', 'aggression', 'control'] as const).map((key, n) => {
+        const total = alive.reduce((sum, bot) => sum + bot[key], 0)
+        return this.robots.map(bot => bot.out ? 0 : Math.round(100 * (n ? 3 : 5) *
+          (total ? bot[key] / total : 1 / alive.length)) / 100)
+      })
+    const reason = forfeit ? 'Forfeit' : alive.length === 0 ? 'Double knockout' :
+      alive.length === 1 ? 'Knockout' : 'Decision'
+    const totals = this.robots.map((bot, i) =>
+      bot.out ? -1 : Math.round(rows.reduce((sum, row) => sum + row[i], 0) * 100))
+    const leaders = alive.filter(bot => totals[this.robots.indexOf(bot)] === Math.max(...totals))
+    this.result = { reason, winner: leaders.length === 1 ? leaders[0] : null, scores: rows }
   }
 }

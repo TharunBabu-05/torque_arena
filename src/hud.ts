@@ -1,5 +1,6 @@
 import { HALF, TOP_SPEED, type Drive, type Simulation } from './simulation'
 import type { View } from './graphics/view'
+import { colors } from './graphics/rig'
 import { COUNT_OUT, ROUND, type Combat } from './combat'
 
 const speed = document.getElementById('speed')!
@@ -17,8 +18,8 @@ export function message(label: string) {
   expiry = window.setTimeout(() => notice.classList.remove('visible'), 1500)
 }
 
-export function telemetry(sim: Simulation, drive: Drive, view: View) {
-  if (sim.combat) fightHud(sim.combat, view.rivalBearing())
+export function telemetry(sim: Simulation, drive: Drive, view: View, online = false) {
+  if (sim.combat) fightHud(sim.combat, view, sim.localIndex, online)
   const velocity = sim.speed
   const label = String(Math.round(velocity * 3.6)).padStart(2, '0')
   const state = drive.brake ? 'B' : drive.throttle > 0 ? 'D' : drive.throttle < 0 ? 'R' : 'N'
@@ -45,11 +46,12 @@ export function telemetry(sim: Simulation, drive: Drive, view: View) {
   map.arc(150, 150, 44, 0, Math.PI * 2)
   map.stroke()
   view.actors.forEach(({ node, heading }, i) => {
+    if (!node.visible) return
     map.save()
     map.translate(150 + node.position.x * 137 / HALF, 150 + node.position.z * 137 / HALF)
     map.rotate(-heading)
     if (i === 0 || sim.combat) {
-      map.fillStyle = i === 0 ? '#ffbd0a' : '#ff4055'
+      map.fillStyle = colors[i]
       map.shadowBlur = 16
       map.shadowColor = map.fillStyle
       map.fill(new Path2D('M0 -19 13 13 0 7 -13 13Z'))
@@ -72,18 +74,25 @@ function clock(ticks: number) {
   return String(Math.floor(seconds / 60)).padStart(2, '0') + ':' + String(seconds % 60).padStart(2, '0')
 }
 
-function fightHud(match: Combat, angle: number | null) {
+function fightHud(match: Combat, view: View, local: number, online: boolean) {
+  const angle = view.rivalBearing()
+  const rival = view.rival
   const bearing = el('bearing')
+  bearing.style.color = colors[rival]
   bearing.hidden = angle === null
   if (angle !== null) {
     bearing.style.left = 50 + Math.sin(angle) * 40 + '%'
     bearing.style.top = 49 - Math.cos(angle) * 22 + '%'
     bearing.querySelector('span')!.style.transform = 'rotate(' + (angle - Math.PI / 2) + 'rad)'
   }
+  write('target', online ? 'P' + (rival + 1) : 'CPU')
   write('clock', clock(ROUND - match.tick))
   const counters: string[] = []
   for (const [i, bot] of match.robots.entries()) {
-    const id = i ? 'b-' : 'p-'
+    if (i !== local && i !== rival) continue
+    const id = i === local ? 'p-' : 'b-'
+    write(id + 'label', (online ? 'P' + (i + 1) + ' ' : '') + bot.model)
+    el(id + 'bar').parentElement!.parentElement!.style.setProperty('--accent', colors[i])
     const spin = Math.round(bot.omega * 100 / bot.spec.max) + '%'
     write(id + 'hp', Math.ceil(bot.hull) + '%')
     el(id + 'bar').style.width = bot.hull + '%'
@@ -92,37 +101,48 @@ function fightHud(match: Combat, angle: number | null) {
     const weapon = bot.weapon ? 'Spin ' + spin : 'Weapon lost'
     const parts = 'Armor ' + armor + '/2  ·  Wheels ' + tires + '/' + bot.tires.length
     write(id + 'parts', weapon + (innerWidth < 680 ? '\n' : '  ·  ') + parts)
-    if (bot.immobilized >= 45) {
+    if (!bot.out && bot.immobilized >= 45) {
       const remaining = Math.ceil((COUNT_OUT - bot.immobilized) / 60)
-      counters.push((i ? 'CPU' : 'You') + ' · KO in ' + remaining)
+      counters.push((i === local ? 'You' : online ? 'P' + (i + 1) : 'CPU') + ' · KO in ' + remaining)
     }
-    if (i === 0) {
+    if (i === local) {
       write('power', !bot.weapon ? 'Broken' : bot.enabled ? 'Spin ' + spin : 'Spin off')
       el('weapon').classList.toggle('armed', bot.enabled && !!bot.weapon)
-      el('right').hidden = !bot.canRight
+      el('right').hidden = bot.out || !bot.canRight
+      el('weapon').hidden = bot.out
     }
   }
-  write('count', counters.join('  /  '))
+  write('count', match.robots[local].out ? 'Knocked out · Spectating' : counters.join('  /  '))
+  write('others', online && match.robots.length > 2 ? match.robots.map((r, i) =>
+    'P' + (i + 1) + (r.out ? ' OUT' : ' ' + Math.ceil(r.hull) + '%')).join('   ·   ') : '')
 }
 
-export function showResult(combat: Combat) {
+export function showResult(combat: Combat, local: number, online: boolean) {
   const { reason, winner, scores } = combat.result!
-  write('outcome', winner ? winner === combat.robots[0] ? 'Victory' : 'Defeat' : 'Draw')
+  const won = winner === combat.robots[local]
+  const leader = winner && online && !won ? 'P' + (combat.robots.indexOf(winner) + 1) + ' wins' : 'Defeat'
+  write('outcome', winner ? won ? 'Victory' : leader : 'Draw')
   write('reason', reason + '  /  ' + clock(combat.tick) + ' elapsed')
-  const totals = [0, 1].map(i => scores.reduce((sum, pair) => sum + pair[i], 0))
+  const totals = combat.robots.map((_, i) => Math.round(100 * scores.reduce((sum, row) => sum + row[i], 0)) / 100)
   const table = el('scores')
+  const head = el('columns')
   table.replaceChildren()
+  head.replaceChildren()
+  const add = (line: HTMLElement, label: string, values: (string | number)[]) => {
+    for (const [i, value] of [label, ...values].entries()) {
+      const cell = document.createElement(line === head ? 'th' : 'td')
+      cell.textContent = String(value)
+      cell.style.color = i ? colors[i - 1] : '#eef3fc'
+      line.append(cell)
+    }
+  }
+  add(head, 'Scorecard', combat.robots.map((_, i) => i === local ? 'You' : online ? 'P' + (i + 1) : 'CPU'))
   const labels = ['Damage', 'Aggression', 'Control', 'Total', 'Weapon hits']
   const rows = [...scores, totals, combat.robots.map(bot => bot.hits)]
-  rows.forEach(([left, right], i) => {
+  rows.forEach((values, i) => {
     const row = document.createElement('tr')
-    for (const value of [left, labels[i], right]) {
-      const cell = document.createElement('td')
-      cell.textContent = String(value)
-      row.append(cell)
-    }
+    add(row, labels[i], values)
     table.append(row)
   })
-  const dialog = document.querySelector<HTMLDialogElement>('#result')!
-  dialog.showModal()
+  document.querySelector<HTMLDialogElement>('#result')!.showModal()
 }
