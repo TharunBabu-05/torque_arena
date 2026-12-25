@@ -16,13 +16,13 @@ export class Lighting {
     sky(scene)
     renderer.shadowMap.enabled = quality > 0
     renderer.shadowMap.type = T.PCFShadowMap
-    renderer.toneMapping = T.NeutralToneMapping
+    renderer.toneMapping = T.ACESFilmicToneMapping
     renderer.toneMappingExposure = .96
     if (quality < 2) {
       const key = new T.DirectionalLight(keyTint, keyPower)
       key.position.copy(keyDirection).multiplyScalar(-16)
       key.castShadow = quality > 0
-      key.shadow.mapSize.setScalar(innerWidth < 800 ? 1024 : 1536)
+      key.shadow.mapSize.setScalar(innerWidth*devicePixelRatio < 640 ? 512 : innerWidth < 900 ? 1024 : 1536)
       Object.assign(key.shadow.camera, {left:-12,right:12,top:12,bottom:-12,near:.1,far:36})
       key.shadow.normalBias = .009
       key.shadow.bias = -.00018
@@ -81,7 +81,8 @@ export class Lighting {
     })
   }
 
-  draw(renderer: T.WebGLRenderer, scene: T.Scene, camera: T.PerspectiveCamera) {
+  draw(renderer: T.WebGLRenderer, scene: T.Scene, camera: T.PerspectiveCamera,
+       heat: T.Vector4[], garden: boolean, focus: number, moving: boolean) {
     if (!this.csm || !this.screen || !this.capture) return renderer.render(scene,camera)
     camera.updateMatrixWorld()
     if (!this.lastProjection.equals(camera.projectionMatrix)) {
@@ -106,6 +107,6 @@ export class Lighting {
       localReflection.value = cube.renderTarget.texture
       this.lastFace = now
     }
-    this.screen.draw(renderer,scene,camera)
+    this.screen.draw(renderer,scene,camera,heat,garden,focus,moving)
   }
 }

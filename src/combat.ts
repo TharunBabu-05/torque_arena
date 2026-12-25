@@ -85,7 +85,10 @@ export class Combat {
   tick = 0
   result: Result | null = null
 
-  constructor(world: RAPIER.World, robots: Robot[]) {
+  private readonly garden: boolean
+
+  constructor(world: RAPIER.World, robots: Robot[], garden = false) {
+    this.garden = garden
     this.world = world
     this.robots = robots
     this.lastHazard = robots.map(() => -100)
@@ -235,7 +238,7 @@ export class Combat {
       if (robot.out) return
       this.sweeps[i].save()
       robot.spool(commands[i])
-      robot.drive(this.world, floor, commands[i], true)
+      robot.drive(this.world, floor, commands[i], true, this.garden)
     })
     this.world.step()
     this.robots.forEach(robot => robot.sync())
@@ -274,7 +277,7 @@ export class Combat {
     })
     this.robots.forEach((bot, i) => {
       if (bot.out || !rivals[i].length) return
-      this.arenaDamage(bot, i)
+      if (!this.garden) this.arenaDamage(bot, i)
       this.judge(bot, rivals[i][0], commands[i])
     })
     for (const bot of this.robots) {

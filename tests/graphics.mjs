@@ -29,7 +29,7 @@ try {
   await loaded()
   for (const level of ['Low','Medium','High','Ultra']) {
     await p.click('#graphics')
-    const button = p.locator('#levels button').filter({hasText:level})
+    const button = p.locator('#levels button').nth(['Low','Medium','High','Ultra'].indexOf(level))
     if (await button.getAttribute('aria-pressed') === 'true') await p.click('#cancel-level')
     else {
       await button.click()
@@ -43,6 +43,24 @@ try {
     const image = await shot(level)
     assert.ok(image.length>60000, 'Empty arena at '+level)
     console.log(level+' rendered and persisted')
+    if(level==='High') {
+      await p.click('#garden')
+      await p.waitForSelector('#garden[aria-pressed=true]')
+      await shot('garden')
+      await p.reload()
+      await loaded()
+      assert.equal(await p.textContent('#venue-name'),'Garden Yard')
+      await p.click('#free')
+      await p.keyboard.down('w')
+      await p.waitForFunction(()=>Number(document.querySelector('#speed').textContent)>8)
+      await shot('water')
+      await p.keyboard.up('w')
+      await p.click('#practice')
+      await p.click('#steel')
+      await p.waitForSelector('#steel[aria-pressed=true]')
+      assert.deepEqual(errors,[])
+      console.log('Garden selection, persistence, driving and return to Steel Box passed')
+    }
   }
   for (const [slot,name] of [['p','Chopper'],['b','Roller'],['p','Buzzsaw'],['b','Sweeper']]) {
     if (name === 'Buzzsaw') await p.click('#p-next')

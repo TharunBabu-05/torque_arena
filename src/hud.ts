@@ -1,3 +1,4 @@
+import { pools } from './venue'
 import { HALF, TOP_SPEED, type Drive, type Simulation } from './simulation'
 import type { View } from './graphics/view'
 import { colors } from './graphics/rig'
@@ -30,6 +31,15 @@ export function telemetry(sim: Simulation, drive: Drive, view: View, online = fa
   keys.forEach((key, i) => key.classList.toggle('active', active[i]))
 
   map.clearRect(0, 0, 300, 300)
+  if (sim.venue === 'Garden Yard') {
+    const k = 137/HALF
+    map.fillStyle = '#5ecce552'
+    for (const [x,z,rx,rz] of pools) {
+      map.beginPath()
+      map.ellipse(150+x*k,150+z*k,rx*k,rz*k,0,0,Math.PI*2)
+      map.fill()
+    }
+  }
   map.lineWidth = 2
   map.strokeStyle = '#d6eaff25'
   map.beginPath()

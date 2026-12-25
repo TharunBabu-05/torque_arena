@@ -1,10 +1,11 @@
+import { wet } from './venue'
 import { Vector3, type Camera } from 'three'
 import type { Robot } from './robot'
 import type { Simulation } from './simulation'
 import { hazards, phase } from './combat'
 
 type Sample = 'Redline' | 'steel' | 'arena'
-type Scene = 'setup' | 'free' | 'fight' | 'result'
+type Scene = 'setup' | 'free' | 'fight' | 'result' | 'replay'
 const channels = ['master', 'music', 'effects', 'crowd'] as const
 const el = (id: string) => document.getElementById(id)!
 const mixer = document.querySelector<HTMLDialogElement>('#mixer')!
@@ -53,11 +54,27 @@ class Motors {
   private readonly spin: GainNode
   private readonly tire: GainNode
   private readonly position: PannerNode
+  private readonly spray: GainNode
   private readonly ctx: AudioContext
 
   constructor(ctx: AudioContext, output: GainNode) {
     this.ctx = ctx
     this.position = spatial(ctx, output)
+    // One continuously looped noise source per driver. A fast attack gives the
+    // initial splash a crest, then the steady wash follows wheel speed.
+    this.spray = gain(ctx,this.position)
+    const noise = ctx.createBuffer(1,ctx.sampleRate,ctx.sampleRate)
+    const data = noise.getChannelData(0)
+    for (let i=0; i<data.length; i++) data[i] = (Math.random()*2-1)*(.74+.26*Math.sin(i*16*Math.PI/data.length))
+    const wash = ctx.createBufferSource()
+    wash.loop = true
+    wash.buffer = noise
+    const band = ctx.createBiquadFilter()
+    band.type = 'bandpass'
+    band.frequency.value = 1750
+    band.Q.value = .64
+    wash.connect(band).connect(this.spray)
+    wash.start()
     this.tire = gain(ctx, this.position)
     this.spin = gain(ctx, this.position)
     const voice = (partials: number[], target: GainNode) => {
@@ -72,9 +89,10 @@ class Motors {
     this.whine = voice([0, 0.85, 0.18, 0.03], gain(ctx, this.spin, 0.21))
   }
 
-  update(bot?: Robot, armed = false) {
+  update(bot?: Robot, armed = false, garden = false, rate = 1) {
     const c = this.ctx
     if (!bot || bot.out || !bot.hull) {
+      ease(c, this.spray.gain, 0)
       ease(c, this.spin.gain, 0)
       ease(c, this.tire.gain, 0)
       return
@@ -84,8 +102,12 @@ class Motors {
     const speed = Math.min(1, (bot.speed + Math.abs(bot.body.angvel().y) * 0.51) / bot.spec.speed)
     const ratio = armed ? bot.omega / bot.spec.max : 0
     const teeth = { Chopper: 8, Roller: 9, Sweeper: 7, Buzzsaw: 13 }[bot.model]
-    const hz = 35 + teeth * bot.omega / (2 * Math.PI)
-    ease(c, this.motor.frequency, 38 + speed * 146)
+    const water = garden && y<.36 && wet(x,z)
+    if (water && speed>.25 && this.spray.gain.value<.01)
+      this.spray.gain.setValueAtTime(.64*speed,c.currentTime)
+    ease(c,this.spray.gain,water ? speed*.19 : 0,.083)
+    const hz = (35 + teeth * bot.omega / (2 * Math.PI))*rate
+    ease(c, this.motor.frequency, (38 + speed * 146)*rate)
     ease(c, this.tire.gain, speed * 0.108)
     ease(c, this.rotor.frequency, hz, 0.065)
     ease(c, this.whine.frequency, hz * 2.035, 0.082)
@@ -221,7 +243,7 @@ export class Engine {
 
   private impact(power: number, pos: Vector3) {
     const force = Math.min(1, power / 40)
-    const pitch = 1.1 + Math.random() * 0.21 - force * 0.39
+    const pitch = this.scene === 'replay' ? .54 : 1.1 + Math.random() * 0.21 - force * 0.39
     this.sample('steel', force < 0.34 ? 0 : force < 0.78 ? 2 : 8, 1.91, pitch, 0.45 + 0.27 * force, pos)
     this.pulse(136, 31, 0.26 + 0.19 * force, force * 0.52)
     if (force > 0.48) {
@@ -262,7 +284,7 @@ export class Engine {
     this.lastCue = ''
     const battle = scene === 'fight'
     this.stopScore()
-    ease(this.ctx, this.menu.gain, battle ? 0.34 : 0.74, 0.19)
+    ease(this.ctx, this.menu.gain, battle || scene === 'replay' ? 0.34 : 0.74, 0.19)
     if (scene === 'free') this.startScore(0)
     this.pause(false)
     this.motors.forEach(m => m.update())
@@ -292,7 +314,8 @@ export class Engine {
     this.up.set(0, 1, 0).applyQuaternion(camera.quaternion)
     listener.setPosition(camera.position.x, Math.min(5.5, camera.position.y), camera.position.z)
     listener.setOrientation(this.forward.x, this.forward.y, this.forward.z, this.up.x, this.up.y, this.up.z)
-    this.motors.forEach((m, i) => m.update(match ? match.robots[i] : i === 0 ? sim.player : undefined, !!match))
+    this.motors.forEach((m, i) => m.update(match ? match.robots[i] : i === 0 ? sim.player : undefined,
+      !!match, sim.venue === 'Garden Yard', this.scene === 'replay' ? .53 : 1))
     if (this.lastSpeed - sim.speed > 2.8) this.impact(12, sim.player.position)
     this.lastSpeed = sim.speed
     if (!match) return
@@ -305,7 +328,7 @@ export class Engine {
       const piece = match.fragments[this.pieces++]
       this.sample('steel', 8.48, 1.36, 1 + Math.random() * 0.3, 0.52, piece.target.position)
     }
-    for (const h of hazards) {
+    if (sim.venue === 'Steel Box') for (const h of hazards) {
       if (phase(this.lastTick, h.offset) <= phase(match.tick, h.offset)) continue
       if (h.kind === 'fire') this.flame(h.x, h.z)
       else this.sample('steel', h.kind === 'hammer' ? 0 : 4, 1.88, 1, 0.52, new Vector3(h.x, 0, h.z))

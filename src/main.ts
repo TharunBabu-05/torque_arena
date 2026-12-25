@@ -1,7 +1,10 @@
+import type { Venue } from './venue'
+import { Highlights, Playback } from './replay'
 import './style.css'
 import './match.css'
 import './online.css'
 import './garage.css'
+import './final.css'
 import { Garage } from './garage'
 import { Lobby } from './net/lobby'
 import { Sound } from './audio'
@@ -28,16 +31,22 @@ async function start() {
     document.fonts.load('italic 800 28px "Barlow Condensed"'),
     document.fonts.load('800 28px "Barlow Condensed"'),
   ])
-  let sim = new Simulation(models)
+  let venue: Venue = 'Steel Box'
+  try {
+    if (localStorage.getItem('torque-venue') === 'Garden Yard') venue = 'Garden Yard'
+  } catch { /* Private browsing */ }
+  let replay: Playback | undefined
+  let reel = new Highlights()
+  let sim = new Simulation(models, 0, venue)
   const view = new View(canvas, sim)
   await view.bake()
   const input = new Input(inputAction)
   const sound = new Sound()
   const mixer = document.querySelector<HTMLDialogElement>('#mixer')!
-  const lobby = new Lobby(() => models[0], (lineup, slot) => {
-    load('fight', lineup, slot)
+  const lobby = new Lobby(() => models[0], (lineup, slot, arena) => {
+    load('fight', lineup, slot, arena)
     return sim
-  }, () => load('setup'))
+  }, arena => load('setup',undefined,0,arena), () => venue)
   mixer.addEventListener('close', () => { input.clear(); previous = performance.now(); sound.pause(false) })
   element('sound').addEventListener('click', () => { input.clear(); sound.pause(!lobby.playing) })
   let previous = performance.now()
@@ -45,6 +54,8 @@ async function start() {
   let lastStep = 0
   let accumulator = 0
   let settleTime = 0
+  const animateIdle = !matchMedia('(prefers-reduced-motion: reduce)').matches
+  let ambient = 0
   let dirty = true
   let weapon = true
   let right = false
@@ -54,7 +65,7 @@ async function start() {
     element('instructions').hidden = !show
     element('heading').textContent = show ? 'Controls' : 'Paused'
     element('help').textContent = show ? 'Back' : 'Controls'
-    element('mode').textContent = 'Steel Box / ' + (sim.combat ? 'Practice' : 'Free drive')
+    element('mode').textContent = sim.venue + ' / ' + (sim.combat ? 'Practice' : 'Free drive')
     element('help').hidden = element('restart').hidden = element('change').hidden = view.preview
     element('resume').textContent = view.preview ? 'Back' : 'Resume'
     element('restart').textContent = sim.combat ? 'Restart fight' : 'Reset arena'
@@ -83,6 +94,7 @@ async function start() {
   }
 
   function reset(announce = true) {
+    reel = new Highlights()
     sim.reset()
     view.reset(sim)
     accumulator = settleTime = 0
@@ -93,7 +105,8 @@ async function start() {
     if (announce) message(sim.combat ? 'Fight!' : 'Arena reset')
   }
 
-  function load(mode: 'setup' | 'free' | 'fight', lineup?: Model[], slot = 0) {
+  function load(mode: 'setup' | 'free' | 'fight', lineup?: Model[], slot = 0, arena = venue) {
+    if (replay) endReplay(false)
     garage.close()
     resume()
     result.close()
@@ -107,9 +120,14 @@ async function start() {
     view.preview = mode === 'setup'
     const same = mode === 'free' ? !sim.combat : !lineup && sim.localIndex === 0 &&
       sim.combat?.robots.length === 2 && sim.combat.robots.every((bot, i) => bot.model === models[i])
-    if (!same) {
+    element('steel').setAttribute('aria-pressed', String(arena === 'Steel Box'))
+    element('garden').setAttribute('aria-pressed', String(arena === 'Garden Yard'))
+    element('venue-name').textContent = arena
+    document.title = 'Torque Arena — ' + arena
+    canvas.setAttribute('aria-label', arena + ', 3D robot driving arena')
+    if (!same || sim.venue !== arena) {
       const old = sim
-      sim = new Simulation(mode === 'free' ? undefined : lineup ?? models, slot)
+      sim = new Simulation(mode === 'free' ? undefined : lineup ?? models, slot, arena)
       view.load(sim)
       old.world.free()
     }
@@ -132,6 +150,16 @@ async function start() {
     element('drive').hidden = !!lineup
   }
 
+  function selectArena(next: Venue) {
+    if (next === venue) return
+    venue = next
+    document.querySelector<HTMLElement>('#venues :focus')?.blur()
+    try { localStorage.setItem('torque-venue', venue) } catch { /* Session only */ }
+    load('setup')
+  }
+  element('steel').onclick = () => selectArena('Steel Box')
+  element('garden').onclick = () => selectArena('Garden Yard')
+
   async function fullscreen() {
     try {
       if (document.fullscreenElement) await document.exitFullscreen()
@@ -141,7 +169,41 @@ async function start() {
     }
   }
 
+  function endReplay(scores = true) {
+    if (!replay) return
+    const old = replay
+    replay = undefined
+    element('game').classList.remove('replaying')
+    element('replay').hidden = true
+    input.clear()
+    view.load(sim)
+    old.sim.world.free()
+    if (scores) {
+      sound.mode('setup')
+      view.draw(sim,1,0)
+      result.showModal()
+    }
+  }
+
+  element('watch').onclick = () => {
+    if (!reel.best || replay) return
+    result.close()
+    input.clear()
+    replay = new Playback(sim,reel.best)
+    view.load(replay.sim)
+    element('game').classList.add('replaying')
+    element('replay').hidden = false
+    element('skip').focus()
+    sound.mode('replay')
+    previous = performance.now()
+  }
+  element('skip').onclick = () => endReplay()
+
   function inputAction(action: Action) {
+    if (replay) {
+      if (action === 'pause' || action === 'fight') endReplay()
+      return
+    }
     if (mixer.open || document.querySelector('#room[open], #quality[open]')) return
     if (garage.active) return garage.control(action)
     if (result.open) {
@@ -195,10 +257,11 @@ async function start() {
   menu.oncancel = e => { e.preventDefault(); resume() }
   result.oncancel = e => { e.preventDefault(); exit() }
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden && !menu.open && !mixer.open && !result.open && !view.preview && !lobby.playing) pause()
+    if (document.hidden && !replay && !menu.open && !mixer.open && !result.open && !view.preview && !lobby.playing) pause()
   })
   window.addEventListener('resize', () => {
     view.resize()
+    if (replay) return
     view.draw(sim, accumulator / STEP, 0)
   })
 
@@ -221,11 +284,13 @@ async function start() {
       while (accumulator >= STEP && !sim.combat?.result) {
         view.save(sim)
         room.step({ ...drive, weapon, right }, now)
+        if (room.host) reel.record(sim.combat!)
         right = false
         accumulator -= STEP
       }
     }
     room.flush(now)
+    if (!room.host) reel.record(sim.combat!)
   }
 
   function tick(now: number) {
@@ -234,7 +299,25 @@ async function start() {
     const blocked = menu.open || mixer.open
     const dt = Math.max(0, Math.min(0.25, (now - previous) / 1000))
     previous = now
+    if (replay) {
+      const done = replay.advance(dt)
+      view.draw(replay.sim, 1, replay.delta, replay)
+      sound.update(replay.sim,view.camera,0)
+      element('timeline').style.transform = 'scaleX(' + replay.progress + ')'
+      if (done) endReplay()
+      requestAnimationFrame(tick)
+      return
+    }
     if (drive.throttle || drive.turn || drive.brake || !sim.resting) settleTime = 0
+    if (animateIdle && sim.venue === 'Garden Yard' && (view.preview || settleTime>=.7)
+        && !document.hidden && !document.querySelector('dialog[open]')) {
+      ambient+=dt
+      if (ambient>=.067) {
+        view.draw(sim,1,ambient)
+        ambient=0
+        dirty=false
+      }
+    }
     if (view.preview) {
       if (dirty) view.draw(sim, 1, 0)
       dirty = false
@@ -246,6 +329,7 @@ async function start() {
         while (accumulator >= STEP && !sim.combat?.result) {
           view.save(sim)
           sim.step({ ...drive, weapon, right })
+          if (sim.combat) reel.record(sim.combat)
           right = false
           accumulator -= STEP
         }
@@ -262,6 +346,7 @@ async function start() {
         menu.close()
         mixer.close()
         sound.mode('result', sim.combat.result.winner === sim.player)
+        element('watch').hidden = !reel.best
         showResult(sim.combat, sim.localIndex, !!room)
       }
     }

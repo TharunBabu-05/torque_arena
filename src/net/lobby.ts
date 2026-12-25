@@ -1,3 +1,4 @@
+import type { Venue } from '../venue.ts'
 import { roster, type Model } from '../robot'
 import type { Simulation } from '../simulation'
 import { Room, validCode } from './room'
@@ -14,11 +15,14 @@ const info = el('room-info')
 export class Lobby {
   room?: Room
   private initial: () => Model
-  private play: (models: Model[], slot: number) => Simulation
-  private home: () => void
+  private play: (models: Model[], slot: number, venue: Venue) => Simulation
+  private home: (venue?: Venue) => void
+  private venue: () => Venue
+  private previewing?: Venue
   playing = false
 
-  constructor(initial: () => Model, play: (models: Model[], slot: number) => Simulation, home: () => void) {
+  constructor(initial: () => Model, play: (models: Model[], slot: number, venue: Venue) => Simulation, home: (venue?: Venue) => void, venue: () => Venue) {
+    this.venue = venue
     this.initial = initial
     this.play = play
     this.home = home
@@ -62,6 +66,7 @@ export class Lobby {
   }
 
   private open(message = 'Create a room and share the code or invite link with friends.') {
+    el('room-venue').textContent = this.venue()
     el('connect').hidden = false
     el('lobby').hidden = true
     el('leave').textContent = 'Back'
@@ -82,16 +87,17 @@ export class Lobby {
         start: (models, index) => {
           this.playing = true
           panel.close()
-          return this.play(models, index)
+          return this.play(models, index, this.room!.venue)
         },
         end: reason => {
           this.room = undefined
-          if (this.playing) this.home()
+          if (this.playing || this.previewing !== this.venue()) this.home()
+          this.previewing = undefined
           this.playing = false
           panel.close()
           if (reason) this.open(reason)
         },
-      })
+      }, this.venue())
     } catch {
       this.open('WebRTC could not start. Try another browser or connection.')
     }
@@ -99,11 +105,15 @@ export class Lobby {
 
   private render() {
     const room = this.room!
-    if (this.playing) this.home()
+    // Load the host's scene while guests choose their machine. Avoid a
+    // simultaneous first-time environment conversion during the countdown.
+    if (this.playing || (this.previewing ?? this.venue()) !== room.venue) this.home(room.venue)
+    this.previewing = room.venue
     this.playing = false
     if (!panel.open) panel.showModal()
     el('room-title').textContent = 'Fight room'
     el('lobby').hidden = false
+    el('room-venue').textContent = room.venue
     el('code').textContent = room.code
     el('leave').textContent = room.host ? 'Close room' : 'Leave room'
     const url = new URL(location.href)

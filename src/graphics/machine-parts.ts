@@ -81,11 +81,37 @@ export function weld(group: T.Group) {
     byMaterial.get(mat)!.push(geometry)
     group.remove(part)
   }
+  const detail = new T.LOD()
+  const near = new T.Group(), far = new T.Group()
+  const size = new T.Vector3()
   for (const [mat, geometries] of byMaterial) {
+    for (const g of geometries) g.computeBoundingBox()
+    const fine = (g:T.BufferGeometry)=>g.boundingBox!.getSize(size).length()<.14
+    // Put the structural pieces first. The distant mesh shares all GPU
+    // attributes, but skips the triangles for bolts, tire lugs and fittings.
+    geometries.sort((a,b)=>Number(fine(a))-Number(fine(b)))
+    const keep = geometries.reduce((n,g)=>n+(fine(g)?0:g.attributes.position.count),0)
     const combined = mergeGeometries(geometries)!
+    if ('Float16Array' in globalThis) {
+      for (const key of ['position','uv']) {
+        const attr=combined.attributes[key]
+        combined.setAttribute(key,new T.Float16BufferAttribute(attr.array,attr.itemSize))
+      }
+    }
+    const normals=Int16Array.from(combined.attributes.normal.array,x=>Math.round(x*32767))
+    combined.setAttribute('normal',new T.Int16BufferAttribute(normals,3,true))
     const mesh = new T.Mesh(combined, mat)
-    mesh.castShadow = true
-    mesh.receiveShadow = true
-    group.add(mesh)
+    mesh.castShadow = mesh.receiveShadow = true
+    near.add(mesh)
+    if (!keep) continue
+    const reduced = new T.BufferGeometry()
+    for(const [key,attr] of Object.entries(combined.attributes)) reduced.setAttribute(key,attr)
+    reduced.setDrawRange(0,keep)
+    const distant = new T.Mesh(reduced,mat)
+    distant.castShadow = distant.receiveShadow = true
+    far.add(distant)
   }
+  detail.addLevel(near,0)
+  detail.addLevel(far,8.8,.12)
+  group.add(detail)
 }

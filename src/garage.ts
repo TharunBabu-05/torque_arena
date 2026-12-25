@@ -17,10 +17,10 @@ function graphics(renderer: View['renderer']) {
     const label = document.createElement('b')
     label.textContent = name
     button.append(label,[
-      'Contact shadows and studio lighting',
+      'Contact shadows and HDR lighting',
       'Soft shadows and recessed floor detail',
-      'Two shadow cascades, ambient occlusion and reflections',
-      'Three shadow cascades and finer reflection detail',
+      'Reflections, occlusion, motion blur and replay focus',
+      'High effects with finer reflections and three shadow cascades',
     ][level])
     button.disabled = !capable && level >= 2
     button.onclick = () => select(level)

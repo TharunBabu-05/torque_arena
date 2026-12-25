@@ -43,6 +43,8 @@ try {
     return p
   }
   const host = await player()
+  const venue = process.env.VENUE || 'Garden Yard'
+  if (venue === 'Garden Yard') await host.click('#garden')
   await host.click('#online')
   await host.click('#create-room')
   await host.waitForSelector('#lobby:visible')
@@ -54,6 +56,7 @@ try {
   assert.equal(await guest.inputValue('#room-code'), code)
   await guest.click('#join-room')
   await guest.waitForSelector('#lobby:visible')
+  assert.equal(await guest.textContent('#room-venue'),venue)
   await guest.selectOption('#model', 'Buzzsaw')
   await guest.click('#ready')
   await host.waitForSelector('#ready:enabled')
@@ -76,6 +79,7 @@ try {
   await Promise.all(pages.map(p => p.waitForFunction(() => document.querySelector('#clock').textContent !== '03:00')))
   console.log('Four browsers joined, countdown completed, clocks advancing')
   for (const [i, p] of pages.entries()) {
+    assert.equal(await p.textContent('#venue-name'),venue)
     assert.match(await p.textContent('#p-label'), new RegExp('P' + (i + 1)))
     assert.match(await p.textContent('#others'), /P4/)
   }
@@ -95,6 +99,7 @@ try {
   await guest.click('#pause')
   await guest.click('#change')
   await host.waitForSelector('#result[open]')
+  assert.equal(await guest.textContent('#venue-name'),'Steel Box')
   assert.equal(await host.textContent('#outcome'), 'Victory')
   assert.match(await host.textContent('#reason'), /Forfeit/)
   await host.click('#rematch')

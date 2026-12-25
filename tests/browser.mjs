@@ -103,6 +103,15 @@ try {
   await page.waitForSelector('#result[open]', { timeout: 90000 })
   assert.match(await page.textContent('#reason'), /Knockout/)
   assert.equal(await page.locator('#scores tr').count(), 5)
+  const scores = await page.textContent('#scores')
+  await click('#watch')
+  await page.waitForFunction(() => document.querySelector('#timeline').style.transform.startsWith('scaleX(0.'))
+  await shot('replay')
+  await key.press('Escape')
+  await page.waitForSelector('#result[open]')
+  assert.equal(await page.textContent('#scores'),scores)
+  assert.ok(await page.isHidden('#replay'))
+  console.log('Slow-motion replay, skip and preserved scorecard passed')
   await click('#rematch')
   await page.waitForFunction(() => document.querySelector('#p-hp').textContent === '100%')
   await page.waitForFunction(() => document.querySelector('#power').textContent.includes('%'))
@@ -129,7 +138,7 @@ try {
   await stopped()
   console.log('Keyboard acceleration, brake, reverse and reset passed')
 
-  for (const view of ['High chase', 'Overhead', 'Chase']) {
+  for (const view of ['High chase', 'Overhead', 'Broadcast', 'Chase']) {
     await key.press('c')
     assert.equal(await page.textContent('#notice'), view + ' camera')
     if (view === 'Overhead') await shot('overhead')

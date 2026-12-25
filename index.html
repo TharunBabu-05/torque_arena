@@ -15,7 +15,11 @@
         <h1><img src="./emblem.svg" alt=""><span>TORQUE<span>ARENA</span></span></h1>
         <div class="location">
           <svg viewBox="0 0 24 24"><path d="M12 2 22 7.5v10L12 23 2 17.5v-10ZM2 7.5l10 5.4 10-5.4M12 13v10"/></svg>
-          <b>Steel Box</b><div class="divider"></div><span class="status">Practice</span>
+          <b id="venue-name">Steel Box</b><div class="divider"></div><span class="status">Practice</span>
+        </div>
+        <div id="venues" class="setup-only" role="group" aria-label="Arena">
+          <button id="steel" aria-pressed="true" title="Metal floor with active traps">Steel Box</button>
+          <button id="garden" aria-pressed="false" title="Shallow water with reduced traction">Garden Yard</button>
         </div>
         <button class="setup-only" id="online"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2 20v-1a6 6 0 0114 0v1M16 5a3.5 3.5 0 010 7M18 14a6 6 0 014 6"/></svg>Multiplayer</button>
         <nav aria-label="Game actions">
@@ -30,7 +34,7 @@
       </header>
       <dialog id="quality" aria-label="Graphics settings">
         <div class="menu-inner">
-          <div class="eyebrow">Steel Box</div><h2>Graphics</h2>
+          <div class="eyebrow">Torque Arena</div><h2>Graphics</h2>
           <div id="levels"></div>
           <p id="gpu-info" role="status"></p>
           <div class="menu-actions"><button id="cancel-level">Back</button><button class="primary" id="apply-level">Apply &amp; reload</button></div>
@@ -50,7 +54,7 @@
       </dialog>
       <dialog id="room" aria-labelledby="room-title">
         <div class="menu-inner">
-          <div class="eyebrow">Steel Box &nbsp; / &nbsp; 2–4 players</div>
+          <div class="eyebrow"><span id="room-venue">Steel Box</span> &nbsp; / &nbsp; 2–4 players</div>
           <h2 id="room-title">Multiplayer</h2>
           <section id="connect">
             <button id="create-room" class="primary">Create room</button>
@@ -156,7 +160,7 @@
             <div><strong>Keyboard</strong><p>W / S for forward and reverse, A / D to turn. Arrow keys also work. Hold Space to brake.</p></div>
             <div><strong>Gamepad</strong><p>Left stick to drive and turn, or use RT / LT for forward and reverse. A brakes, X changes view, Y resets, Start pauses.</p></div>
             <div><strong>Touch</strong><p>Drag the stick to drive and turn. Hold Brake to stop.</p></div>
-            <div><strong>Practice fight</strong><p>The weapon spins up automatically. E or B toggles it. Q or RB deploys Buzzsaw’s arm when tipped. On touch, tap Spin or Right. Avoid flashing floor traps.</p></div>
+            <div><strong>Practice fight</strong><p>The weapon spins up automatically. E or B toggles it. Q or RB deploys Buzzsaw’s arm when tipped. On touch, tap Spin or Right. Avoid flashing traps in Steel Box. Allow extra braking distance in Garden Yard’s pools.</p></div>
             <p>Tap C to cycle cameras, R to reset free drive, F for fullscreen or Esc to pause.</p>
           </div>
           <button id="resume">Resume</button>
@@ -175,11 +179,17 @@
             <thead><tr id="columns"></tr></thead>
             <tbody id="scores"></tbody>
           </table>
+          <button id="watch" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11a8 8 0 1 1 2 6M4 5v6h6"/><path d="m11 9 5 3-5 3z" fill="currentColor" stroke="none"/></svg>Watch best hit</button>
           <button id="rematch">Rematch</button>
           <div class="menu-actions"><button id="choose">Change robots</button><button id="drive">Free drive</button></div>
         </div>
       </dialog>
-      <div id="loading" role="status"><img src="./emblem.svg" alt=""><span>Loading Steel Box</span></div>
+      <div id="replay" hidden>
+        <b>Replay <span>Slow motion</span></b>
+        <button id="skip">Back to scores</button>
+        <div><i id="timeline"></i></div>
+      </div>
+      <div id="loading" role="status"><img src="./emblem.svg" alt=""><span>Loading Torque Arena</span></div>
     </main>
     <script type="module" src="./src/main.ts"></script>
   </body>

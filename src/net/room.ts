@@ -1,10 +1,11 @@
+import type { Venue } from '../venue.ts'
 import { Peer, type DataConnection, type PeerOptions } from 'peerjs'
 import { roster, neutral, type Model, type Drive } from '../robot.ts'
 import type { Simulation } from '../simulation.ts'
 import { Replica, snapshot, type Frame } from './state.ts'
 
 export const validCode = /^[A-Z2-9]{6}$/
-const prefix = 'torque-v1-'
+const prefix = 'torque-v2-'
 const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'
 function makeCode() {
   return Array.from(crypto.getRandomValues(new Uint8Array(6)), byte => alphabet[byte & 31]).join('')
@@ -28,7 +29,7 @@ interface Member extends Slot {
   seen: number
 }
 type Packet =
-  | { kind: 'lobby' | 'start'; seats: Slot[]; you: number }
+  | { kind: 'lobby' | 'start'; seats: Slot[]; you: number; venue: Venue }
   | { kind: 'select'; model: Model; ready: boolean }
   | { kind: 'input'; drive: Drive; seq: number }
   | { kind: 'frame'; frame: Frame; ack: number; countdown: number }
@@ -79,7 +80,10 @@ export class Room {
   you = 0
   countdown = 0
 
-  constructor(code: string | undefined, model: Model, events: Events) {
+  venue: Venue
+
+  constructor(code: string | undefined, model: Model, events: Events, venue: Venue) {
+    this.venue = venue
     this.code = code ?? makeCode()
     this.host = !code
     this.initial = model
@@ -162,10 +166,11 @@ export class Room {
     this.lastPacket = performance.now()
     if (data.kind === 'reject') return this.close(data.full ? 'Room full. Four drivers are connected.' : 'This fight has already started.')
     if (data.kind === 'lobby' || data.kind === 'start') {
-      if (!Array.isArray(data.seats) || data.seats.length < 2 || data.seats.length > 4 ||
+      if (!['Steel Box', 'Garden Yard'].includes(data.venue) || !Array.isArray(data.seats) || data.seats.length < 2 || data.seats.length > 4 ||
         !Number.isInteger(data.you) || data.you < 1 || !data.seats[data.you] ||
         data.seats.some(p => !p || !roster.includes(p.model) || typeof p.ready !== 'boolean')) return
       const first = !this.seats.length
+      this.venue = data.venue
       this.seats = data.seats
       this.you = data.you
       if (data.kind === 'start') return this.begin()
@@ -196,7 +201,7 @@ export class Room {
   private broadcast(start = false) {
     this.seats = this.members.map(({ model, ready, left }) => ({ model, ready, left }))
     this.members.forEach(({ link }, you) => {
-      if (link) send(link, { kind: start ? 'start' : 'lobby', seats: this.seats, you })
+      if (link) send(link, { kind: start ? 'start' : 'lobby', seats: this.seats, you, venue: this.venue })
     })
     if (start) this.begin()
     else this.events.lobby()

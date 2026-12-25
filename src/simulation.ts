@@ -1,3 +1,4 @@
+import type { Venue } from './venue.ts'
 import RAPIER from '@dimforge/rapier3d-compat'
 import { Combat } from './combat.ts'
 import { HALF, place, Robot, STEP, type Drive, type Model } from './robot.ts'
@@ -19,7 +20,10 @@ export class Simulation {
 
   readonly localIndex: number
 
-  constructor(models?: Model[], localIndex = 0) {
+  readonly venue: Venue
+
+  constructor(models?: Model[], localIndex = 0, venue: Venue = 'Steel Box') {
+    this.venue = venue
     this.localIndex = localIndex
     if (models && (models.length < 2 || models.length > 4 || !models[localIndex])) throw new RangeError('Invalid lineup')
     const { world } = this
@@ -38,7 +42,7 @@ export class Simulation {
     if (models) {
       const bots = models.map(model => new Robot(world, model))
       this.player = bots[localIndex]
-      this.combat = new Combat(world, bots)
+      this.combat = new Combat(world, bots, venue === 'Garden Yard')
     } else {
       this.player = new Robot(world)
       const half = BOX_SIZE / 2 - 0.025
@@ -80,7 +84,7 @@ export class Simulation {
     const robot = this.player
     if (robot.out) return
     robot.spool(input)
-    robot.drive(this.world, this.floor, input, true)
+    robot.drive(this.world, this.floor, input, true, this.venue === 'Garden Yard')
     this.world.step()
     robot.angle += robot.omega * STEP
     robot.sync()
@@ -88,7 +92,7 @@ export class Simulation {
 
   step(input: Drive, opponent?: Drive) {
     if (this.combat) return this.combat.step(this.floor, input, opponent)
-    this.player.drive(this.world, this.floor, input, false)
+    this.player.drive(this.world, this.floor, input, false, this.venue === 'Garden Yard')
     this.world.step()
     this.player.sync()
   }

@@ -1,3 +1,4 @@
+import { wet } from './venue.ts'
 import RAPIER from '@dimforge/rapier3d-compat'
 import { Quaternion, Vector3 } from 'three'
 
@@ -156,7 +157,7 @@ export class Robot {
     }
   }
 
-  drive(world: RAPIER.World, floor: RAPIER.Collider, input: Drive, combat: boolean) {
+  drive(world: RAPIER.World, floor: RAPIER.Collider, input: Drive, combat: boolean, garden = false) {
     const { body, forward, right, velocity, impulse, contact } = this
     body.linvel(velocity)
     const speed = velocity.dot(forward)
@@ -188,6 +189,9 @@ export class Robot {
       impulse.copy(forward).multiplyScalar(drive).addScaledVector(right, lateral)
         .multiplyScalar(massStep * (0.5 + this.tires[i] / 200) / grip)
       this.wheels[i].translation(contact)
+      if (garden && wet(contact.x, contact.z)) {
+        impulse.multiplyScalar(0.58).addScaledVector(forward, -speed * massStep * 0.75)
+      }
       contact.y -= RADIUS
       body.applyImpulseAtPoint(impulse, contact, !!(throttle || this.steer || input.brake))
     }

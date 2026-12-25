@@ -1,6 +1,8 @@
+import type { Playback } from '../replay'
 import * as T from 'three'
 import type { RigidBody } from '@dimforge/rapier3d-compat'
-import { chooseQuality, quality } from './finish'
+import { Garden } from './garden'
+import { art, chooseQuality, localReflection, quality } from './finish'
 import { installBounce } from './probes'
 import { Lighting } from './lighting'
 import { HALF, BOX_SIZE, type Simulation } from '../simulation'
@@ -10,7 +12,7 @@ import { crateModel, rig } from './rig'
 import { BattleEffects, type Machine } from './battle'
 import type { Robot } from '../robot'
 
-export const views = ['Chase', 'High chase', 'Overhead']
+export const views = ['Chase', 'High chase', 'Overhead', 'Broadcast']
 const ahead = new T.Vector3()
 const vertical = new T.Vector3(0, 1, 0)
 const clamp = T.MathUtils.clamp
@@ -22,11 +24,14 @@ class Actor {
   private readonly orientation = new T.Quaternion()
   private readonly shade: ReturnType<typeof shadow>
   private readonly height: number
+  private readonly garden: boolean
   heading = 0
 
-  constructor(scene: T.Scene, body: RigidBody, node: T.Object3D, size: number, height: number) {
+  constructor(scene: T.Scene, body: RigidBody, node: T.Object3D, size: number, height: number, garden:boolean) {
+    this.garden = garden
     this.body = body
     this.node = node
+    node.traverse(part=>part.layers.enable(1))
     this.height = height
     this.shade = shadow(size)
     scene.add(node, this.shade)
@@ -60,7 +65,8 @@ class Actor {
     const { node, shade } = this
     ahead.set(0, 0, -1).applyQuaternion(node.quaternion)
     this.heading = Math.atan2(-ahead.x, -ahead.z)
-    shade.position.set(node.position.x, 0.008, node.position.z)
+    shade.position.set(node.position.x, this.garden ? .043 : .008, node.position.z)
+    if(this.garden) shade.renderOrder = 2
     shade.quaternion.setFromAxisAngle(vertical, this.heading)
     shade.rotateX(-Math.PI / 2)
     shade.material.opacity = clamp(0.87 - (node.position.y - this.height) * 1.4, 0, 0.87)
@@ -71,11 +77,15 @@ export class View {
   private readonly lighting: Lighting
   readonly renderer: T.WebGLRenderer
   private readonly scene = new T.Scene()
+  private readonly steel = new T.Scene()
+  private garden?: Garden
+  private bounce?: T.Object3D
+  private outdoor = false
   readonly camera = new T.PerspectiveCamera(52, 1, 0.035, 68)
   private localIndex = 0
   rival = 1
   private readonly models = new Map<string, Machine>()
-  private readonly effects = new BattleEffects(this.scene)
+  private readonly effects: BattleEffects
   private readonly crate = crateModel()
   private machines: Machine[] = []
   readonly actors: Actor[] = []
@@ -85,6 +95,13 @@ export class View {
   private arm = 3.4
   private clearance = 0
   private readonly target = new T.Vector3()
+  private renderScale = 1
+  private renderTime = 0
+  private frames = 0
+  private hold = 0
+  private lastHit = 0
+  private shake = 0
+  private readonly reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches
   private previousSpin: number[][] = []
   private previousAngles: number[] = []
   mode = 0
@@ -92,15 +109,41 @@ export class View {
   constructor(canvas: HTMLCanvasElement, simulation: Simulation) {
     const renderer = this.renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: false })
     chooseQuality(renderer)
+    this.effects = new BattleEffects(this.scene)
     this.lighting = new Lighting(renderer, this.scene, this.camera)
-    arena(this.scene)
+    arena(this.steel)
+    this.scene.add(this.steel)
     this.load(simulation)
     this.resize()
   }
 
-  bake() { return installBounce(this.scene) }
+  async bake() {
+    this.bounce = await installBounce(this.scene)
+    this.bounce.visible = !this.outdoor
+  }
+
+  private setArena(sim: Simulation) {
+    const garden = sim.venue === 'Garden Yard'
+    if (garden !== this.outdoor) localReflection.value = null
+    this.outdoor = garden
+    if (garden && !this.garden) {
+      this.garden = new Garden()
+      this.scene.add(this.garden.root)
+    }
+    this.steel.visible = !garden
+    this.effects.fixtures.lamps.visible = !garden
+    if (this.bounce) this.bounce.visible = !garden
+    if (this.garden) this.garden.root.visible = garden
+    this.scene.environment = garden ? art.outside : art.environment
+    this.scene.environmentIntensity = garden ? .62 : .48
+    this.scene.background = garden ? art.outside : this.steel.background
+    this.scene.backgroundBlurriness = garden ? .025 : 0
+    this.scene.backgroundIntensity = garden ? 1.52 : 1
+    this.scene.fog = garden ? new T.FogExp2(0xd6e6ca,.019) : this.steel.fog
+  }
 
   load(sim: Simulation) {
+    this.setArena(sim)
     this.localIndex = sim.localIndex
     this.rival = sim.localIndex === 0 ? 1 : 0
     this.effects.clear()
@@ -112,16 +155,30 @@ export class View {
       if (!this.models.has(id)) this.models.set(id, rig(sim.combat ? robot.model : undefined, i))
       const model = this.models.get(id)!
       model.body.visible = true
-      this.actors.push(new Actor(this.scene, robot.body, model.body, 1.35, 0.215))
+      this.actors.push(new Actor(this.scene, robot.body, model.body, 1.35, 0.215, this.outdoor))
       return model
     })
-    this.actors.push(...sim.crates.map(b => new Actor(this.scene, b, this.crate.clone(), BOX_SIZE, BOX_SIZE / 2)))
+    this.actors.push(...sim.crates.map(b => new Actor(this.scene, b, this.crate.clone(), BOX_SIZE, BOX_SIZE / 2, this.outdoor)))
     this.lighting.register(this.scene)
     this.reset(sim)
   }
 
+  private adapt(dt:number) {
+    if (dt<=0) return
+    this.renderTime += dt
+    this.frames++
+    if (this.renderTime<1.4 || this.frames<12) return
+    const avg = this.renderTime/this.frames
+    const next=clamp(this.renderScale+(avg>.021 ? -.1 : avg<.0175 ? .04 : 0),.62,1)
+    if (Math.abs(this.renderScale-next)>.01) {
+      this.renderScale = next
+      this.resize()
+    }
+    this.renderTime = this.frames = 0
+  }
+
   resize() {
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, [1,1.35,1.5,2][quality]))
+    this.renderer.setPixelRatio(this.renderScale*Math.min(devicePixelRatio, [1,1.35,1.5,2][quality]))
     this.renderer.setSize(innerWidth, innerHeight, false)
     this.camera.aspect = innerWidth / innerHeight
     this.camera.updateProjectionMatrix()
@@ -136,10 +193,16 @@ export class View {
 
   reset(sim: Simulation) {
     this.effects.clear()
+    if (this.preview && this.renderScale!==1) {
+      this.renderScale = 1
+      this.resize()
+    }
+    this.renderTime = this.frames = 0
+    this.garden?.reset()
     this.save(sim)
     this.yaw = [0, Math.PI, -Math.PI / 2, Math.PI / 2][this.localIndex]
     this.arm = 3.4
-    this.clearance = 0
+    this.clearance = this.shake = this.lastHit = this.hold = 0
   }
 
   private follow(dt: number, speed: number) {
@@ -150,7 +213,13 @@ export class View {
     const turn = heading - this.yaw
     this.yaw += Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-10 * dt))
 
-    if (this.mode === 2) {
+    if (this.mode === 3) {
+      camera.fov = 44 + clamp((1-aspect)*53,0,33)
+      camera.position.set(7.8,6.5,5.9)
+      this.target.copy(pos)
+      if(this.machines.length>1) this.target.lerp(this.actors[this.rival].node.position,.31)
+      camera.lookAt(this.target)
+    } else if (this.mode === 2) {
       camera.fov = 52
       camera.position.set(0, (innerHeight < 500 ? 26 : 23.4) / Math.min(aspect, 1), 0)
       camera.far = Math.max(68, camera.position.y + 10)
@@ -241,7 +310,7 @@ export class View {
   }
 
   rivalBearing() {
-    if (this.mode === 2) return null
+    if (this.mode >= 2) return null
     const target = this.actors[this.rival].node.position
     this.target.copy(target).project(this.camera)
     if (this.target.z < 1 && Math.abs(this.target.x) < 0.93 && Math.abs(this.target.y) < 0.87) return null
@@ -250,8 +319,39 @@ export class View {
     return Math.atan2(Math.sin(angle), Math.cos(angle))
   }
 
-  draw(sim: Simulation, alpha: number, dt: number) {
-    this.effects.fixtures.root.visible = !!sim.combat && !this.preview
+  private broadcast(replay: Playback) {
+    const {camera,target} = this
+    const {clip,progress} = replay
+    const center = this.actors[clip.target].node.position
+    target.copy(center)
+    let nearest = Infinity
+    for (const actor of this.actors) {
+      const pos = actor.node.position
+      const d = pos.distanceTo(center)
+      if (pos!==center && d<nearest) {
+        nearest=d
+        target.copy(center).lerp(pos,Math.min(.42,1.22/d))
+      }
+    }
+    const angle = .78+progress*1.16
+    const distance = (3.9+Math.min(2,nearest*.21))/Math.min(1,camera.aspect+.15)
+    camera.position.set(
+      clamp(target.x+Math.sin(angle)*distance,-8.5,8.5),
+      target.y+1.55+progress*.84,
+      clamp(target.z+Math.cos(angle)*distance,-8.5,8.5))
+    if (camera.position.distanceTo(target)<distance*.81) camera.position.y+=distance*.57
+    camera.fov = 45
+    camera.lookAt(target)
+    camera.updateProjectionMatrix()
+  }
+
+  draw(sim: Simulation, alpha: number, dt: number, replay?: Playback) {
+    if (!this.preview && !replay && !sim.resting) this.adapt(dt)
+    if (this.hold>0 && dt>0 && !replay && !sim.combat?.result) {
+      this.hold-=dt
+      return
+    }
+    this.effects.fixtures.root.visible = !!sim.combat && !this.preview && !this.outdoor
     for (const actor of this.actors) actor.draw(alpha)
     const robots = sim.combat?.robots ?? [sim.player]
     let closest = Infinity
@@ -270,9 +370,26 @@ export class View {
     if (this.preview) {
       this.lineup()
     } else {
-      this.follow(dt, sim.speed)
+      if (replay) this.broadcast(replay)
+      else this.follow(dt, sim.speed)
+      if (!this.reduceMotion && sim.combat && this.mode !== 2) {
+        const match = sim.combat
+        while(this.lastHit < match.impacts.length) {
+          const hit = match.impacts[this.lastHit++]
+          if (hit.kind !== 'metal' || match.tick-hit.tick>12) continue
+          const force = Math.min(1,hit.amount/40)
+          this.shake = Math.max(this.shake,force*.074)
+          if (!replay && force>.55) this.hold=.041
+        }
+        this.shake *= Math.exp(-10*dt)
+        this.camera.translateY(this.shake*Math.cos(match.tick*2.15))
+        this.camera.rotateZ(this.shake*.42*Math.sin(match.tick*1.55))
+      }
       if (sim.combat) this.effects.draw(this.scene, sim.combat, this.machines, alpha)
     }
-    this.lighting.draw(this.renderer,this.scene,this.camera)
+    if (this.outdoor) this.garden!.draw(robots, dt)
+    const focus = replay ? this.camera.position.distanceTo(this.target) : 0
+    this.lighting.draw(this.renderer,this.scene,this.camera,this.effects.heat,this.outdoor,focus,
+      !this.preview && !this.reduceMotion && dt>0)
   }
 }

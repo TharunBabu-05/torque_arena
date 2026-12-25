@@ -6,6 +6,7 @@ export const presets = ['Low', 'Medium', 'High', 'Ultra'] as const
 export let quality = 1
 export const localReflection = { value: null as T.CubeTexture | null }
 export const art = {
+  paving: new T.Texture(), pavingNormal: new T.Texture(), outside: new T.DataTexture(),
   scan: new T.Texture(), plateNormal: new T.Texture(), brushing: new T.Texture(),
   steelGrain: new T.Texture(), environment: new T.DataTexture(),
 }
@@ -31,11 +32,16 @@ export async function loadSurfaces() {
     map.anisotropy = 4
     return map
   }
-  const [scan, plateNormal, brushing, steelGrain, environment] = await Promise.all([
+  const [scan, plateNormal, brushing, steelGrain, environment, paving, pavingNormal, outside] = await Promise.all([
     tile('blue_metal_plate_diff_1k'), tile('blue_metal_plate_nor_gl_1k'),
     tile('Metal032_normal'), tile('Metal032_roughness'),
     new HDRLoader().loadAsync(folder + 'studio_small_09_1k.hdr'),
+    tile('concrete_pavers_02_diff_1k'), tile('concrete_pavers_02_nor_gl_1k'),
+    new HDRLoader().loadAsync(folder + 'garden_nook_1k.hdr'),
   ])
+  paving.colorSpace = T.SRGBColorSpace
+  outside.mapping = T.EquirectangularReflectionMapping
+  Object.assign(art, { paving, pavingNormal, outside })
   environment.mapping = T.EquirectangularReflectionMapping
   Object.assign(art, { scan, plateNormal, brushing, steelGrain, environment })
 }

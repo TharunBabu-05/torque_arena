@@ -37,4 +37,5 @@ export async function installBounce(scene: T.Scene) {
   atlas.needsUpdate = true
   volume.texture = atlas
   scene.add(volume)
+  return volume
 }

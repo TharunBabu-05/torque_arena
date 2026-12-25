@@ -91,7 +91,7 @@ export class Replica {
     sim.predict(drive)
   }
 
-  display(sim: Simulation, now: number) {
+  display(sim: Simulation, now: number, playback?: Frame) {
     if (!this.frames.length) return
     const match = sim.combat!
     if (this.latest) {
@@ -128,12 +128,13 @@ export class Replica {
       }
     }
     // Buffer remote motion by one to two packets, without delaying the driver.
-    const time = match.result ? now + 1 : now - 75
+    const time = playback ? now : match.result ? now + 1 : now - 75
     while (this.frames.length > 1 && this.frames[1].time <= time) this.frames.shift()
-    const [a, b = a] = this.frames
+    const [a, next = a] = this.frames
+    const b = playback ? { frame: playback, time: playback.tick } : next
     const t = b === a ? 0 : Math.max(0, Math.min(1, (time - a.time) / Math.max(1, b.time - a.time)))
     match.robots.forEach((robot, i) => {
-      if (i === sim.localIndex) return
+      if (!playback && i === sim.localIndex) return
       const start = a.frame.bots[i], finish = b.frame.bots[i]
       blend(robot.body, start.pose, finish.pose, t)
       robot.angle = start.angle + (finish.angle - start.angle) * t
