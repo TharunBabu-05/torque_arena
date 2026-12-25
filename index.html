@@ -20,6 +20,7 @@
         <button class="setup-only" id="online"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2 20v-1a6 6 0 0114 0v1M16 5a3.5 3.5 0 010 7M18 14a6 6 0 014 6"/></svg>Multiplayer</button>
         <nav aria-label="Game actions">
           <button id="free" class="setup-only">Free drive</button>
+          <button id="graphics" class="setup-only" aria-label="Graphics settings" title="Graphics settings"><svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8m-4-4v4M6 13l4-5 3 3 2-2 3 4"/></svg></button>
           <button id="practice" class="free-only">Battle</button>
           <button id="sound" title="Audio settings (M to mute)" aria-label="Audio settings"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3z"/><path class="waves" d="M16 8a6 6 0 010 8M19 5a10 10 0 010 14"/><path class="silence" d="m16 9 6 6m0-6-6 6"/></svg></button>
           <button id="controls" title="Controls (H)" aria-label="Show controls"><svg viewBox="0 0 24 24"><path d="M7.2 5.8h9.6q3.1 0 4.1 4.5l1.2 5.2c.8 4-2.5 5.6-5 2L15.3 15H8.7l-1.8 2.5c-2.5 3.6-5.8 2-5-2l1.2-5.2q1-4.5 4.1-4.5ZM6 10.4h4M8 8.4v4M15 11.4h.2M17.8 9.3h.2"/></svg></button>
@@ -27,6 +28,14 @@
           <button id="pause" title="Pause (Esc)" aria-label="Pause"><svg viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></button>
         </nav>
       </header>
+      <dialog id="quality" aria-label="Graphics settings">
+        <div class="menu-inner">
+          <div class="eyebrow">Steel Box</div><h2>Graphics</h2>
+          <div id="levels"></div>
+          <p id="gpu-info" role="status"></p>
+          <div class="menu-actions"><button id="cancel-level">Back</button><button class="primary" id="apply-level">Apply &amp; reload</button></div>
+        </div>
+      </dialog>
       <dialog id="mixer" aria-label="Audio settings">
         <div class="menu-inner">
           <div class="eyebrow">Torque Arena</div><h2>Audio</h2>
@@ -74,6 +83,7 @@
             <button aria-label="Next player robot" id="p-next">›</button>
           </div>
           <p id="p-info"></p>
+          <button class="inspect" id="p-inspect" aria-label="Inspect your robot"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6M7 10h6m-3-3v6"/></svg>Inspect</button>
         </div>
         <div class="picker" id="red">
           <div class="pilot">CPU</div>
@@ -83,10 +93,24 @@
             <button aria-label="Next CPU robot" id="b-next">›</button>
           </div>
           <p id="b-info"></p>
+          <button class="inspect" id="b-inspect" aria-label="Inspect CPU robot"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6M7 10h6m-3-3v6"/></svg>Inspect</button>
         </div>
         <div class="launch">
           <div class="duration">03:00 &nbsp; / &nbsp; 1 vs 1</div>
           <button id="fight"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M5 2 22 12 5 22Z"/></svg>Start fight</button>
+        </div>
+      </section>
+      <section id="garage" aria-label="Robot inspection" hidden>
+        <button id="back-lineup"><svg viewBox="0 0 24 24"><path d="M19 12H5m6-6-6 6 6 6"/></svg>Back</button>
+        <div class="garage-caption">
+          <div><div id="class-name"></div><h2 id="inspect-name"></h2></div>
+          <div id="specs"></div>
+        </div>
+        <div class="orbit-actions">
+          <span>Drag to rotate</span>
+          <button id="zoom-out" aria-label="Zoom out">−</button>
+          <button id="home-angle" aria-label="Reset camera" title="Reset camera"><svg viewBox="0 0 24 24"><path d="M3 9V4m0 5h5M4 8a9 9 0 1 1 0 9"/></svg></button>
+          <button id="zoom-in" aria-label="Zoom in">+</button>
         </div>
       </section>
       <section id="scoreboard" class="fight-only" aria-label="Match status">

@@ -1,12 +1,15 @@
 import './style.css'
 import './match.css'
 import './online.css'
+import './garage.css'
+import { Garage } from './garage'
 import { Lobby } from './net/lobby'
 import { Sound } from './audio'
 import RAPIER from '@dimforge/rapier3d-compat'
 import { Simulation, STEP } from './simulation'
 import { roster, specs, type Model } from './robot'
 import { View, views } from './graphics/view'
+import { loadSurfaces } from './graphics/finish'
 import { message, showResult, telemetry } from './hud'
 import { Input, type Action } from './input'
 
@@ -19,12 +22,15 @@ const models: [Model, Model] = ['Chopper', 'Roller']
 async function start() {
   await Promise.all([
     RAPIER.init(),
+    loadSurfaces(),
+    document.fonts.load('800 31px Oxanium'),
     document.fonts.load('italic 900 28px "Barlow Condensed"'),
     document.fonts.load('italic 800 28px "Barlow Condensed"'),
     document.fonts.load('800 28px "Barlow Condensed"'),
   ])
   let sim = new Simulation(models)
   const view = new View(canvas, sim)
+  await view.bake()
   const input = new Input(inputAction)
   const sound = new Sound()
   const mixer = document.querySelector<HTMLDialogElement>('#mixer')!
@@ -42,6 +48,7 @@ async function start() {
   let dirty = true
   let weapon = true
   let right = false
+  const garage = new Garage(canvas,view,models,() => { dirty = true })
 
   function toggleHelp(show: boolean) {
     element('instructions').hidden = !show
@@ -87,6 +94,7 @@ async function start() {
   }
 
   function load(mode: 'setup' | 'free' | 'fight', lineup?: Model[], slot = 0) {
+    garage.close()
     resume()
     result.close()
     mixer.close()
@@ -134,7 +142,8 @@ async function start() {
   }
 
   function inputAction(action: Action) {
-    if (mixer.open || document.querySelector('#room[open]')) return
+    if (mixer.open || document.querySelector('#room[open], #quality[open]')) return
+    if (garage.active) return garage.control(action)
     if (result.open) {
       if (lobby.playing) {
         if (action === 'fight') lobby.room?.lobby()

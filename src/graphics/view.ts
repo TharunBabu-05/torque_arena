@@ -1,6 +1,8 @@
 import * as T from 'three'
 import type { RigidBody } from '@dimforge/rapier3d-compat'
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
+import { chooseQuality, quality } from './finish'
+import { installBounce } from './probes'
+import { Lighting } from './lighting'
 import { HALF, BOX_SIZE, type Simulation } from '../simulation'
 import { arena } from './arena'
 import { shadow } from './parts'
@@ -66,6 +68,7 @@ class Actor {
 }
 
 export class View {
+  private readonly lighting: Lighting
   readonly renderer: T.WebGLRenderer
   private readonly scene = new T.Scene()
   readonly camera = new T.PerspectiveCamera(52, 1, 0.035, 68)
@@ -77,6 +80,7 @@ export class View {
   private machines: Machine[] = []
   readonly actors: Actor[] = []
   preview = false
+  readonly inspection = { slot: -1, yaw: 0, pitch: 0, zoom: 1 }
   private yaw = 0
   private arm = 3.4
   private clearance = 0
@@ -87,32 +91,14 @@ export class View {
 
   constructor(canvas: HTMLCanvasElement, simulation: Simulation) {
     const renderer = this.renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: false })
-    renderer.shadowMap.enabled = true
-    renderer.shadowMap.type = T.PCFShadowMap
-    renderer.toneMapping = T.NeutralToneMapping
-    renderer.toneMappingExposure = 1
-    const env = new RoomEnvironment()
-    const pmrem = new T.PMREMGenerator(renderer)
-    this.scene.environment = pmrem.fromScene(env, 0.04).texture
-    this.scene.environmentIntensity = 0.37
-    env.dispose()
-    pmrem.dispose()
-
-    const key = new T.DirectionalLight(0xfff4df, 2.15)
-    key.position.set(-5, 12, -4.5)
-    key.castShadow = true
-    key.shadow.mapSize.setScalar(innerWidth <= 820 ? 1024 : 2048)
-    Object.assign(key.shadow.camera, { left: -13, right: 13, top: 13, bottom: -13, near: 0.1, far: 32 })
-    key.shadow.normalBias = 0.013
-    key.shadow.bias = -0.00018
-    key.shadow.radius = 3
-    const rim = new T.DirectionalLight(0x99cdff, 1.35)
-    rim.position.set(3, 6, -7)
-    this.scene.add(key, rim, new T.HemisphereLight(0xc6dcff, 0x324057, 0.57))
+    chooseQuality(renderer)
+    this.lighting = new Lighting(renderer, this.scene, this.camera)
     arena(this.scene)
     this.load(simulation)
     this.resize()
   }
+
+  bake() { return installBounce(this.scene) }
 
   load(sim: Simulation) {
     this.localIndex = sim.localIndex
@@ -130,11 +116,12 @@ export class View {
       return model
     })
     this.actors.push(...sim.crates.map(b => new Actor(this.scene, b, this.crate.clone(), BOX_SIZE, BOX_SIZE / 2)))
+    this.lighting.register(this.scene)
     this.reset(sim)
   }
 
   resize() {
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, 1.6))
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio, [1,1.35,1.5,2][quality]))
     this.renderer.setSize(innerWidth, innerHeight, false)
     this.camera.aspect = innerWidth / innerHeight
     this.camera.updateProjectionMatrix()
@@ -221,8 +208,25 @@ export class View {
 
   private lineup() {
     const aspect = this.camera.aspect
+    const { slot, yaw, pitch, zoom } = this.inspection
+    if (slot >= 0) {
+      const center = this.machines[slot].rotor.position.z * -.29
+      this.actors.forEach((actor,i) => {
+        actor.node.visible = i === slot
+        actor.shadowVisible(i === slot)
+        actor.node.position.set(center*Math.sin(yaw),0.215,center*Math.cos(yaw))
+        actor.node.rotation.set(0,yaw,0)
+        actor.updateShadow()
+      })
+      const distance = Math.max(3.64, 3.64/aspect)/zoom
+      this.camera.fov = 42
+      this.camera.position.set(0,.16+Math.sin(pitch)*distance,Math.cos(pitch)*distance)
+      this.camera.rotation.set(-pitch,0,0,'YXZ')
+      this.camera.updateProjectionMatrix()
+      return
+    }
     const narrow = aspect < 0.95
-    const span = narrow ? 6.65 : 7.55
+    const span = narrow ? 6.25 : 7.12
     const distance = Math.min(8.5, Math.max(4.7, span / (2 * aspect * 0.414)))
     this.camera.fov = Math.max(45, 2 * Math.atan(span / (2 * aspect * distance)) * 180 / Math.PI)
     this.camera.position.set(0, 0.26 + distance * 0.34, distance * 0.94)
@@ -230,8 +234,8 @@ export class View {
     this.camera.updateProjectionMatrix()
     this.actors.forEach(({ node }, i) => {
       const side = i === 0 ? -1 : 1
-      node.position.set(side * (narrow ? 1.49 : 1.82), 0.215, 0)
-      node.rotation.set(0, side * 2.16, 0)
+      node.position.set(side * (narrow ? 1.49 : 1.73), 0.215, 0)
+      node.rotation.set(0, side * 2.21, 0)
       this.actors[i].updateShadow()
     })
   }
@@ -269,6 +273,6 @@ export class View {
       this.follow(dt, sim.speed)
       if (sim.combat) this.effects.draw(this.scene, sim.combat, this.machines, alpha)
     }
-    this.renderer.render(this.scene, this.camera)
+    this.lighting.draw(this.renderer,this.scene,this.camera)
   }
 }

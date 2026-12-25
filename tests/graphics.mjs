@@ -1,0 +1,83 @@
+import assert from 'node:assert/strict'
+import { mkdir, readFile } from 'node:fs/promises'
+import { chromium } from 'playwright-core'
+import { preview } from 'vite'
+
+const atlas = await readFile('dist/materials/steel-box.sh.bin')
+assert.equal(atlas.length, 6 * 2 * 8 * 7 * 4 * 2)
+assert.ok(atlas.some(Boolean))
+const web = await preview({ preview: { host: '127.0.0.1', port: 0, open: false } })
+let browser
+try {
+  await mkdir('.validation', { recursive: true })
+  browser = await chromium.launch({
+    channel: process.env.BROWSER_CHANNEL || 'chrome', headless: true,
+    args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader'],
+  })
+  const p = await browser.newPage({ viewport: {width: 960,height: 600}, hasTouch:true })
+  p.setDefaultTimeout(60000)
+  const errors = []
+  p.on('pageerror', e=>errors.push(e.message))
+  p.on('console', e=>{ if (e.type()==='error' || /GL_INVALID|GL_FRAMEBUFFER|Shader Error/.test(e.text())) errors.push(e.text()) })
+  p.on('response', r=>{ if (r.status()>=400) errors.push(r.status()+' '+r.url()) })
+  await p.goto('http://127.0.0.1:'+web.httpServer.address().port)
+  const loaded = async () => {
+    await p.waitForSelector('#loading',{state:'detached'})
+    assert.deepEqual(errors,[])
+  }
+  const shot = name => p.screenshot({path:'.validation/graphics-'+name+'.png'})
+  await loaded()
+  for (const level of ['Low','Medium','High','Ultra']) {
+    await p.click('#graphics')
+    const button = p.locator('#levels button').filter({hasText:level})
+    if (await button.getAttribute('aria-pressed') === 'true') await p.click('#cancel-level')
+    else {
+      await button.click()
+      await Promise.all([p.waitForEvent('load'),p.click('#apply-level')])
+      await loaded()
+    }
+    await p.click('#graphics')
+    assert.equal(await button.getAttribute('aria-pressed'),'true')
+    await p.keyboard.press('Escape')
+    await p.waitForSelector('#quality',{state:'hidden'})
+    const image = await shot(level)
+    assert.ok(image.length>60000, 'Empty arena at '+level)
+    console.log(level+' rendered and persisted')
+  }
+  for (const [slot,name] of [['p','Chopper'],['b','Roller'],['p','Buzzsaw'],['b','Sweeper']]) {
+    if (name === 'Buzzsaw') await p.click('#p-next')
+    if (name === 'Sweeper') await p.click('#b-prev')
+    await p.click('#'+slot+'-inspect')
+    assert.equal(await p.textContent('#inspect-name'),name)
+    assert.match(await p.textContent('#specs'),/rpm/)
+    const before = await shot(name)
+    if (name === 'Buzzsaw') {
+      await p.mouse.move(400,320)
+      await p.mouse.down()
+      await p.mouse.move(527,380)
+      await p.mouse.up()
+      await p.click('#zoom-in')
+      const after = await shot('rotated')
+      assert.ok(!before.equals(after))
+      await p.click('#home-angle')
+    }
+    await p.keyboard.press('Escape')
+    assert.ok(await p.isVisible('#selection'))
+  }
+  await p.setViewportSize({width:390,height:844})
+  await p.tap('#p-inspect')
+  await p.waitForSelector('#inspect-name:visible')
+  assert.equal(await p.textContent('#inspect-name'),'Buzzsaw')
+  await p.tap('#zoom-out')
+  await shot('phone')
+  await p.tap('#back-lineup')
+  await p.waitForSelector('#selection:visible')
+  await p.tap('#fight')
+  await p.waitForFunction(()=>document.querySelector('#clock').textContent !== '03:00')
+  await shot('match')
+  assert.deepEqual(errors,[])
+  console.log('Four models, rotation, zoom, mobile and live match passed without WebGL errors')
+} finally {
+  await browser?.close()
+  await web.close()
+}

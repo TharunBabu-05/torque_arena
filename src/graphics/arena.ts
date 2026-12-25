@@ -86,8 +86,9 @@ export function arena(scene: T.Scene) {
   const tube = lit(0xe9faff)
   const warm = lit(0xffaf1f)
   const red = lit(0xff3e1c)
-  const glass = new T.MeshBasicMaterial({
-    color: 0x85caff, transparent: true, opacity: 0.085, depthWrite: false,
+  const glass = new T.MeshPhysicalMaterial({
+    color: 0x6faae0, transparent: true, opacity: 0.13, depthWrite: false,
+    roughness: 0.13, metalness: 0.24, clearcoat: 1, clearcoatRoughness: 0.08,
   })
   const title = sign()
   const stripes = barrier()
@@ -149,6 +150,15 @@ export function arena(scene: T.Scene) {
       }
       // Each bank of floodlights has a single additive light halo.
       const bank = s * 5.5
+      // Angled overhead trusses stop just outside the playable footprint,
+      // keeping the vertical camera unobstructed.
+      for (let n = 0; n < 4; n++) {
+        const a = s * (2.4 + n * 1.78)
+        box(side, steel, 0.077, 2.18, 0.077, a, 4.36, -0.42).rotation.z = -s * 0.83
+        box(side, steel, 0.077, 2.18, 0.077, a, 4.36, -0.42).rotation.z = s * 0.83
+        box(side, tube, 1.22, 0.065, 0.16, a, 4.92, 0.035)
+        flare(side, 0xa4dfff, 0.49, a, 4.92, 0.13, 3.1, 0.64)
+      }
       box(side, black, 2.27, 0.61, 0.3, bank, 3.36, 0)
       for (let row = 0; row < 2; row++) for (let col = -3; col <= 3; col++) {
         box(side, tube, 0.235, 0.185, 0.08, bank + col * 0.304, 3.24 + row * 0.24, 0.178)
@@ -163,6 +173,12 @@ export function arena(scene: T.Scene) {
       flare(side, 0xff2703, 0.8, s * 1.96, 3.39, 0.04, 0.72, 0.62)
     }
     panel(side, shutter(wall + 1), 3.16, 2.62, 0, 1.31, -0.05)
+    for (const s of [-1, 1]) {
+      box(side, black, 0.26, 2.4, 0.035, s * 1.82, 1.35, 0.02)
+      for (let n = 0; n < 12; n++) {
+        box(side, n < 3 ? gold : steel, 0.18, 0.065, 0.055, s * 1.82, 0.36 + n * 0.176, 0.051).rotation.z = -s * 0.4
+      }
+    }
     box(side, shell, 4.18, 0.77, 0.32, 0, 2.9, -0.12)
     panel(side, title, 4, 0.59, 0, 2.9, 0.05)
     box(side, tube, 2.82, 0.045, 0.07, 0, 2.53, 0.045)

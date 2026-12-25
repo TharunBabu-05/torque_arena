@@ -1,6 +1,6 @@
 # Torque Arena
 
-**Stage 3 • Online matches and arena sound**
+**Stage 4 • Robot models, materials and lighting**
 
 Host a two-to-four-player match with friends, fight the CPU, or take the untimed free drive course. Steel Box is an 18 m × 18 m arena. A round lasts up to three minutes. Win by knockout or on the judges’ scorecard.
 
@@ -16,6 +16,25 @@ npm.cmd run dev
 ```
 
 Open the local address that Vite prints, usually [http://localhost:5173](http://localhost:5173). Keep the terminal open while playing. Press Ctrl+C there to stop the server. On macOS or Linux use `npm` in place of `npm.cmd`.
+
+## Inspect a robot
+
+Press **Inspect** under either machine in the selection screen. Drag to orbit the camera. Use the wheel or the **−** and **+** buttons to zoom. The circular arrow or **R** restores the initial view. Use **Back** or **Esc** to return to the lineup. The figures show the undamaged machine’s design ratings. The simulation tracks the actual wheel contact, weapon speed and accumulated damage during a fight.
+
+![Buzzsaw inspection with its toothed disc, self-righting arm and drive wheels](docs/inspection.png)
+
+## Graphics settings
+
+Press the monitor icon on the selection screen, choose a preset, then press **Apply & reload**. The browser saves the setting locally. A coarse pointer or software renderer defaults to Medium. Other devices start on High when floating-point render targets are available.
+
+| Preset | Lighting and detail | Maximum pixel ratio |
+| --- | --- | --- |
+| Low | HDR studio lighting, baked diffuse light, physical materials and contact shadows | 1 |
+| Medium | Adds soft shadow mapping and parallax depth for the floor seams and fasteners | 1.35 |
+| High | Adds two shadow cascades, a local reflection probe, ground-truth ambient occlusion (GTAO) and screen-space floor reflections | 1.5 |
+| Ultra | Uses three higher-resolution shadow cascades, more occlusion and reflection samples and a larger reflection probe | 2 |
+
+High and Ultra need WebGL 2 with floating-point render targets. Reflections on the floor fade near the edges of the frame and use a lower-resolution probe for off-screen detail. The probe updates a face at a time, so rapidly moving objects can leave brief reflection artifacts. Choose Medium to switch off the extra screen passes. The four choices use the same physics and match rules.
 
 ## Practice against the computer
 
@@ -53,6 +72,7 @@ The original three-minute industrial score, [Redline](public/audio/Redline.mp3),
 
 | Action | Keyboard | Standard gamepad | Touch |
 | --- | --- | --- | --- |
+| Inspect from setup | Focus Inspect and press Enter | — | Inspect, then drag and zoom |
 | Choose your robot | A / D | D-pad left / right | Yellow side arrows |
 | Choose the opponent | ← / → | D-pad up / down | Red side arrows |
 | Start a fight | Enter | A | Start fight |
@@ -87,7 +107,7 @@ Cloudflare Pages can host this static build on its Free plan. The build includes
 1. From the project folder, run `npm.cmd run build`. This checks the TypeScript and creates the `dist` folder.
 2. To check that folder locally, run `npm.cmd run preview` and open the URL it prints. Use Ctrl+C to stop the preview.
 3. Sign in to the [Cloudflare dashboard](https://dash.cloudflare.com/) and open **Workers & Pages**. Choose **Create application**, then the Pages **Get started** option for dragging and dropping files.
-4. Pick a project name. Upload only the **dist** folder, with `index.html`, `licenses.txt`, `audio` and `assets` at its top level. Choose **Deploy site** and complete the deployment.
+4. Pick a project name. Upload only the **dist** folder, with `index.html`, `licenses.txt`, `audio`, `materials` and `assets` at its top level. Choose **Deploy site** and complete the deployment.
 5. Open the resulting `https://<your-project>.pages.dev` address and share it. To publish an update, rebuild locally and choose **Create a new deployment** for the same Pages project. Select production and upload the new `dist` folder.
 
 Cloudflare documents [Direct Upload](https://developers.cloudflare.com/pages/get-started/direct-upload/) and its [free plan limits](https://developers.cloudflare.com/pages/platform/limits/). A Direct Upload project cannot later be converted to Git integration. If you want automatic deployment on every push, choose a Git-connected Pages project from the start and use `npm run build` with output directory `dist`.
@@ -98,10 +118,13 @@ Cloudflare documents [Direct Upload](https://developers.cloudflare.com/pages/get
 npm.cmd test
 npm.cmd run build
 npm.cmd run test:browser
+npm.cmd run test:graphics
 npm.cmd run test:rooms
 ```
 
 The tests check driving, contact and sleep, weapon energy and sweeps, component loss, recoil, gyro tilt, self-righting, hazards, a computer attack, the full time limit and the knockout count. They also verify multiplayer elimination, scoring, packet validation, remote interpolation, local prediction, reconciliation and debris replication. The browser suite starts a temporary local preview of `dist`, then uses installed Chrome and Playwright to test robot selection, a knockout, pause, rematch, free drive, keyboard input, simulated gamepad input and touch gestures. It measures the final audio output and checks muting and the saved mixer level. It writes screenshots to `.validation`. To use installed Edge instead, set `$env:BROWSER_CHANNEL = 'msedge'` before launching the browser suite.
+
+The graphics suite opens the production build, switches between the four presets, checks for rendering errors and exercises inspection, zoom, touch and a live match. The browser suites run with software WebGL for reproducibility. They do not benchmark a physical GPU.
 
 The room suite creates its own temporary PeerServer on the loopback interface, builds into `.validation` and connects four isolated Chrome sessions over real WebRTC data channels. It checks invites, seat assignments, host-side steering, disconnects, forfeits and lobby reset. This test does not use the public broker.
 
@@ -112,7 +135,13 @@ The room suite creates its own temporary PeerServer on the loopback interface, b
 - [Input](src/input.ts) maps devices to throttle, steering and brake. [The game loop](src/main.ts) advances the simulation and handles pause, resume and reset.
 - [Networking](src/net/room.ts) accepts guests’ controls, sends host state about 20 times per second and keeps the room alive. [The guest simulation](src/net/state.ts) interpolates other drivers with a 75 ms buffer and replays unacknowledged inputs after each correction.
 - [Audio](src/audio.ts) uses Web Audio for motor synthesis, spatial positioning, impact layering and mixing. The original score, steel sounds and crowd recordings were generated for Torque Arena with Sound and encoded as MP3.
-- [Rendering](src/graphics/view.ts) interpolates physics poses for Three.js. [The arena](src/graphics/arena.ts), [floor](src/graphics/floor.ts) and [robot](src/graphics/rig.ts) use simple geometry and procedural textures. The fonts and physics runtime ship with the site.
+- [Rendering](src/graphics/view.ts) interpolates physics poses for Three.js. [Robot bodies](src/graphics/rig.ts) and [weapons](src/graphics/equipment.ts) are modeled in meters. Rigid geometry is merged per material and moving parts keep separate pivots. Hits deform the [access panel](src/graphics/deck.ts) and leave marks in its paint. Restarting restores the saved surface.
+- [Finishes](src/graphics/finish.ts) combine clearcoat, flake normals, triplanar wear, anisotropic metal and iridescent cutting surfaces. The [floor](src/graphics/floor.ts) uses a height field for seams and bolt sockets. [Lighting](src/graphics/lighting.ts) combines image-based lighting, shadow maps and cube captures with [screen-space passes](src/graphics/screen.ts).
+- The [offline bake](scripts/bake.mjs) captures the empty Steel Box at 72 grid positions, projects the light onto spherical harmonics and runs a bounce pass. Run `npm.cmd run bake` with Chrome after editing the permanent arena lighting or geometry. Commit the updated `public/materials/steel-box.sh.bin` before building. The checked-in atlas is ready to use.
 - The production build includes the licenses for Three.js, Rapier, PeerJS, its dependencies and the bundled fonts in `dist/licenses.txt`.
+
+## Material credits
+
+The game ships local copies of Poly Haven’s [Studio Small 09](https://polyhaven.com/a/studio_small_09) HDRI by Sergej Majboroda and [Blue Metal Plate](https://polyhaven.com/a/blue_metal_plate) color and OpenGL normal maps by Rob Tuytel, plus the normal and roughness maps from [Metal 032 by ambientCG](https://ambientcg.com/view?id=Metal032). The source assets are CC0 under the [Poly Haven](https://polyhaven.com/license) and [ambientCG](https://docs.ambientcg.com/license/) licenses. The robot designs, liveries, stadium markings and shader code were made for this game.
 
 The 60 Hz simulation rate is independent of display frame rate. Actual graphics performance depends on the browser and GPU. If the arena fails to start, check that WebGL 2 is available and hardware acceleration is enabled. Use the Vite or HTTPS address to load the game. Opening the HTML file directly can block module loading.

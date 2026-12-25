@@ -22,7 +22,7 @@ export class Input {
     this.action = action
     window.addEventListener('keydown', e => {
       if (e.ctrlKey || e.altKey || e.metaKey) return
-      if (document.querySelector('#room[open], #mixer[open]')) return
+      if (document.querySelector('#room[open], #mixer[open], #quality[open]')) return
       if (document.querySelector('#game.setup') && !document.querySelector('dialog[open]')) {
         const select: Record<string, Action> = {
           KeyA: 'p-prev', KeyD: 'p-next', ArrowLeft: 'b-prev', ArrowRight: 'b-next', Enter: 'fight',

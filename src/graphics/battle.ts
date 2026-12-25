@@ -1,51 +1,10 @@
 import * as T from 'three'
-import { type Combat, hazards, phase, type Impact, type Fragment } from '../combat'
+import { type Combat, hazards, phase, type Fragment } from '../combat'
 import { STEP, type Robot } from '../robot'
-import { batch, box, drawing, flare, lit, paint, randomSource, texture } from './parts'
+import { batch, box, flare, lit, paint } from './parts'
 import type { rig } from './rig'
 
 export type Machine = ReturnType<typeof rig>
-
-function markMap() {
-  const ctx = drawing(128)
-  const r = randomSource(14)
-  const gradient = ctx.createRadialGradient(64, 64, 4, 64, 64, 63)
-  gradient.addColorStop(0, '#040303fc')
-  gradient.addColorStop(0.42, '#200f0ce6')
-  gradient.addColorStop(1, '#180f0700')
-  ctx.fillStyle = gradient
-  ctx.fillRect(0, 0, 128, 128)
-  for (let i = 0; i < 24; i++) {
-    ctx.strokeStyle = r() > 0.55 ? '#d7d8d798' : '#000b'
-    ctx.lineWidth = r() * 2
-    ctx.beginPath()
-    const x = r() * 54 + 14
-    const y = r() * 67 + 8
-    ctx.moveTo(x, y)
-    ctx.lineTo(x + 42 * r(), y + r() * 66)
-    ctx.stroke()
-  }
-  return texture(ctx)
-}
-
-const scarMap = markMap()
-const scarGeometry = new T.PlaneGeometry()
-const scarMaterial = new T.MeshBasicMaterial({
-  map: scarMap, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1,
-})
-
-function scratch(hit: Impact, machine: Machine, count: number) {
-  const mesh = new T.Mesh(scarGeometry, scarMaterial)
-  const { x, z } = hit.local
-  const size = hit.kind === 'fire' ? 0.32 : Math.min(0.29, 0.1 + hit.amount * 0.004)
-  mesh.scale.setScalar(size)
-  mesh.position.set(T.MathUtils.clamp(x * 0.56, -0.26, 0.26), 0.207 + count * 0.0001,
-    T.MathUtils.clamp(z * 0.5, -0.46, 0.46))
-  mesh.rotation.x = -Math.PI / 2
-  mesh.rotateZ(count * 2.75)
-  machine.body.add(mesh)
-  return mesh
-}
 
 const hot = lit(0xffac20)
 const dark = paint(0x222732)
@@ -64,6 +23,7 @@ function traps() {
       box(base, warning, 0.045, 0.017, 0.84, 0.53 * s, 0.015, 0)
     }
     const tool = new T.Group()
+    let glow: T.PointLight | undefined
     base.add(tool)
     if (h.kind === 'hammer') {
       const side = Math.sign(h.x)
@@ -90,15 +50,18 @@ function traps() {
         tool.add(flame)
       }
       flare(tool, 0xff6c13, 0.9, 0, 0.46, 0, 2, 2.4)
+      glow = new T.PointLight(0xff670f, 5, 2.45)
+      glow.position.y = 0.51
+      base.add(glow)
     }
     batch(base)
     batch(tool)
-    return { h, warning, tool }
+    return { h, warning, tool, glow }
   })
   return {
     root,
     draw(tick: number) {
-      for (const { h, warning, tool } of fixtures) {
+      for (const { h, warning, tool, glow } of fixtures) {
         const t = phase(tick, h.offset)
         const active = t < (h.kind === 'hammer' ? 15 : h.kind === 'saw' ? 133 : 88)
         warning.color.setHex(active ? 0xff4023 : t >= 240 && t % 16 < 8 ? 0xffb410 : 0x606974)
@@ -111,6 +74,7 @@ function traps() {
         } else {
           tool.visible = active
           tool.scale.y = 1 + 0.24 * Math.sin(t * 1.6)
+          if (glow) glow.intensity = active ? 6 * tool.scale.y : 0
         }
       }
     },
@@ -123,7 +87,7 @@ export class BattleEffects {
   private readonly flare = new T.PointLight(0xff7c10, 0, 2.7)
   private readonly matrix = new T.Object3D()
   private readonly bursts: { origin: T.Vector3; tick: number }[] = []
-  private readonly marks: T.Mesh[] = []
+  private readonly damaged = new Set<Machine>()
   private readonly broken: { piece: Fragment; object: T.Object3D; home: T.Group; position: T.Vector3 }[] = []
   private seen = 0
 
@@ -133,13 +97,14 @@ export class BattleEffects {
   }
 
   clear() {
-    for (const mark of this.marks) mark.removeFromParent()
+    for (const machine of this.damaged) machine.panel.reset()
+    this.damaged.clear()
     for (const { object, home, position } of this.broken) {
       object.position.copy(position)
       object.rotation.set(0, 0, 0)
       home.add(object)
     }
-    this.seen = this.broken.length = this.marks.length = this.bursts.length = this.sparks.count = 0
+    this.seen = this.broken.length = this.bursts.length = this.sparks.count = 0
     this.flare.intensity = 0
   }
 
@@ -149,7 +114,8 @@ export class BattleEffects {
     for (; this.seen < combat.impacts.length; this.seen++) {
       const hit = combat.impacts[this.seen]
       const model = machine(hit.target)
-      if (this.marks.length < 32) this.marks.push(scratch(hit, model, this.seen))
+      model.panel.damage(hit)
+      this.damaged.add(model)
       const origin = hit.local.clone().applyQuaternion(hit.target.rotation).add(hit.target.position)
       this.bursts.unshift({ origin, tick: hit.tick })
       this.bursts.length = Math.min(this.bursts.length, 4)

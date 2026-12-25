@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { arenaReflections, art, quality } from './finish'
 import { HALF } from '../simulation'
 import { drawing, emblem, panel, randomSource, texture } from './parts'
 
@@ -50,7 +51,9 @@ function plateMap() {
       }
     }
   }
-  return texture(ctx, 4)
+  const map = texture(ctx, 4)
+  map.anisotropy = 4
+  return map
 }
 
 function markings() {
@@ -146,21 +149,83 @@ function illumination() {
   return texture(ctx)
 }
 
+// Grayscale depth below the plate surface. The chamfer, socket recess and
+// hex keyway are separate steps in the relief, shared by all 64 tiles.
+function relief() {
+  const ctx = drawing(512)
+  ctx.fillStyle = 'white'
+  ctx.fillRect(0, 0, 512, 512)
+  for (let i = 0; i < 6; i++) {
+    ctx.strokeStyle = ['#111','#222','#555','#aaa','#ddd','#eee'][i]
+    ctx.strokeRect(i + 0.5, i + 0.5, 511 - i * 2, 511 - i * 2)
+  }
+  for (const x of [17, 495]) for (const y of [17, 495]) {
+    for (const [r, color] of [[8, '#999'],[7, '#333'],[6, '#151515'],[5, '#aaa'],[4, '#ddd'],[2.7,'#333']] as const) {
+      ctx.beginPath()
+      for (let n = 0; n < 6; n++) ctx.lineTo(x + r * Math.cos(n * Math.PI / 3), y + r * Math.sin(n * Math.PI / 3))
+      ctx.closePath()
+      ctx.fillStyle = color
+      ctx.fill()
+    }
+  }
+  const depth = texture(ctx)
+  depth.colorSpace = T.NoColorSpace
+  depth.anisotropy = 1
+  return depth
+}
+
 export function floor(scene: T.Scene) {
   const width = HALF * 2
-  const map = plateMap()
-  const roughness = map.clone()
-  roughness.colorSpace = T.NoColorSpace
   const metal = new T.MeshStandardMaterial({
-    map, metalness: 0.47, roughnessMap: roughness, roughness: 1.86,
-    bumpMap: roughness, bumpScale: 0.007, emissiveMap: illumination(),
-    emissive: 0xffffff, emissiveIntensity: 0.58,
+    map: plateMap(), metalness: 0.57, roughness: 0.44,
+    normalMap: art.plateNormal, normalScale: new T.Vector2(.82, .82),
+    emissiveMap: illumination(), emissive: 0xffffff, emissiveIntensity: 0.69,
   })
+  const depth = relief()
+  metal.onBeforeCompile = shader => {
+    shader.uniforms.relief = { value: depth }
+    shader.uniforms.steel = { value: art.scan }
+    shader.fragmentShader = 'uniform sampler2D relief, steel;\n' + shader.fragmentShader
+      .replace('#include <map_fragment>', `
+        vec2 tile = vMapUv*2.;
+        vec2 dx = dFdx(tile), dy = dFdy(tile);
+        vec3 eye = (vec4(vViewPosition,0.) * viewMatrix).xyz;
+        float closeUp = 1.-smoothstep(4.,10.,length(eye));
+        #if ${quality > 0 ? 1 : 0}
+        if(closeUp>.001 && textureGrad(relief,tile,dx,dy).r<.996) {
+          vec2 stepUV = vec2(eye.x,-eye.z) / max(.35,eye.y) * (0.006 * closeUp / 9.);
+          float height = 1.;
+          float prev = 0.;
+          for (int i=0; i<10; ++i) {
+            float delta = height - textureGrad(relief,tile,dx,dy).r;
+            if(delta<=0.) {
+              tile += stepUV * clamp(-delta/max(.00001,prev-delta),0.,1.);
+              break;
+            }
+            prev = delta;
+            tile -= stepUV;
+            height -= 1./9.;
+          }
+        }
+        #endif
+        float h = textureGrad(relief,tile,dx,dy).r;
+        vec3 scanned = texture2D(steel,tile * .61).rgb;
+        diffuseColor.rgb *= texture2D(map,tile*.5).rgb * (.52 + scanned*1.16) * (.53+.47*h);
+      `).replace('#include <roughnessmap_fragment>', `
+        #include <roughnessmap_fragment>
+        roughnessFactor = clamp(.54 - scanned.g*.31 + .16*(1.-h),.28,.67);
+      `).replace('#include <normal_fragment_maps>', `
+        vec3 n = texture2D(normalMap,tile*.61).xyz*2.-1.;
+        vec2 bevel = vec2(dFdx(h),dFdy(h));
+        normal = normalize(tbn*vec3(n.xy*normalScale, n.z) - vec3(bevel*closeUp*.9,0.));
+      `)
+  }
+  arenaReflections(metal, 0.25)
   const base = panel(scene, metal, width, width, 0, 0, 0)
   base.rotation.x = -Math.PI / 2
   base.receiveShadow = true
   const lines = panel(scene, new T.MeshStandardMaterial({
-    map: markings(), transparent: true, depthWrite: false, opacity: 0.82, roughness: 0.67,
+    map: markings(), transparent: true, depthWrite: false, opacity: 0.76, roughness: 0.67,
     polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
   }), width, width, 0, 0.001, 0)
   lines.rotation.x = -Math.PI / 2

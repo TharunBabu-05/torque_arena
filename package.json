@@ -1,14 +1,16 @@
 {
   "name": "torque-arena",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "bake": "node scripts/bake.mjs",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "node --test tests/physics.test.ts tests/combat.test.ts tests/network.test.ts",
     "test:browser": "node tests/browser.mjs",
+    "test:graphics": "node tests/graphics.mjs",
     "test:rooms": "node tests/rooms.mjs"
   },
   "dependencies": {
