@@ -1,12 +1,16 @@
 import { neutral, type Drive } from './simulation'
+import { profile } from './profile'
 
 export type Action = 'pause' | 'camera' | 'reset' | 'controls' | 'fullscreen' | 'weapon' | 'right'
-  | 'fight' | 'p-prev' | 'p-next' | 'b-prev' | 'b-next'
+  | 'power' | 'center' | 'next' | 'chat' | 'fight' | 'p-prev' | 'p-next' | 'b-prev' | 'b-next'
 const bindings: Record<string, Action> = {
   Escape: 'pause', KeyP: 'pause', KeyC: 'camera', KeyR: 'reset', KeyH: 'controls', KeyF: 'fullscreen',
-  KeyQ: 'right', KeyE: 'weapon',
+  KeyQ: 'right', KeyE: 'weapon', KeyX: 'power', KeyV: 'center', KeyN: 'next', Enter: 'chat',
 }
 const driveKeys = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight', 'Space']
+export interface Eye { playing: () => boolean; look: (x: number, y: number) => void; zoom: (factor: number) => void }
+const typing = (e: Event) => e.target instanceof HTMLElement && /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName) &&
+  !(e.target instanceof HTMLInputElement && /range|checkbox/.test(e.target.type))
 const axis = (v: number) => Math.sign(v) * Math.max(0, Math.abs(v) - 0.13) / 0.87
 
 export class Input {
@@ -21,11 +25,21 @@ export class Input {
   private readonly thumb = document.getElementById('thumb')!
   private readonly brake = document.getElementById('brake')!
 
-  constructor(action: (action: Action) => void) {
+  private readonly eye: Eye
+  private readonly canvas: HTMLCanvasElement
+  private grip?: { id: number; x: number; y: number }
+  private expected = false
+  private released = -1000
+  private polled = performance.now()
+
+  constructor(action: (action: Action) => void, canvas: HTMLCanvasElement, eye: Eye) {
     this.action = action
+    this.canvas = canvas
+    this.eye = eye
+    this.mouse()
     window.addEventListener('keydown', e => {
-      if (e.ctrlKey || e.altKey || e.metaKey) return
-      if (document.querySelector('#room[open], #mixer[open], #quality[open], #transition[open]')) return
+      if (e.ctrlKey || e.altKey || e.metaKey || typing(e)) return
+      if (document.querySelector('#room[open], #mixer[open], #quality[open], #transition[open], #maps[open], #robots[open], #rules[open]')) return
       if (document.querySelector('#game.setup') && !document.querySelector('dialog[open]')) {
         const select: Record<string, Action> = {
           KeyA: 'p-prev', KeyD: 'p-next', ArrowLeft: 'b-prev', ArrowRight: 'b-next', Enter: 'fight',
@@ -37,6 +51,9 @@ export class Input {
           return
         }
       }
+      // Some browsers also deliver the Escape that released the pointer.
+      if (e.code === 'Escape' && performance.now() - this.released < 250) return e.preventDefault()
+      if (e.code === 'Enter' && e.target instanceof HTMLButtonElement) return
       if (bindings[e.code]) {
         e.preventDefault()
         if (!e.repeat) action(bindings[e.code])
@@ -87,6 +104,65 @@ export class Input {
     for (const button of [stick,brake]) button.addEventListener('contextmenu',e=>e.preventDefault())
     window.addEventListener('pagehide', () => this.clear())
     window.addEventListener('resize', () => { this.releaseStick(); this.releaseBrake() })
+  }
+
+  // Move the pointer to turn the view. Clicking the arena captures it. When
+  // capture is refused or switched off, holding a button does the same job.
+  private mouse() {
+    const { canvas, eye } = this
+    const turn = (x: number, y: number, scale = 1) => {
+      const { sensitivity, invert } = profile.camera
+      const rate = sensitivity * 5.2e-5 * scale
+      eye.look(x * rate, y * rate * (invert ? -1 : 1))
+    }
+    canvas.addEventListener('pointerdown', e => {
+      if (!eye.playing()) return
+      if (this.captured) {
+        const press: Action[] = ['power', 'center', 'weapon']
+        if (press[e.button]) this.action(press[e.button])
+        return
+      }
+      if (this.grip) return
+      this.grip = { id: e.pointerId, x: e.clientX, y: e.clientY }
+      if (e.pointerType === 'mouse' && !profile.camera.drag && e.button === 0) {
+        // Older browsers return nothing here instead of a promise.
+        try { void Promise.resolve(canvas.requestPointerLock()).catch(() => {}) } catch { /* Dragging still works */ }
+      } else canvas.setPointerCapture(e.pointerId)
+    })
+    window.addEventListener('pointermove', e => {
+      if (!eye.playing()) return
+      if (this.captured) return turn(e.movementX, e.movementY)
+      if (this.grip?.id !== e.pointerId) return
+      turn(e.clientX - this.grip.x, e.clientY - this.grip.y, e.pointerType === 'mouse' ? 1.5 : 2.6)
+      this.grip.x = e.clientX
+      this.grip.y = e.clientY
+    })
+    for (const event of ['pointerup', 'pointercancel'] as const) {
+      window.addEventListener(event, e => { if (this.grip?.id === e.pointerId) this.grip = undefined })
+    }
+    canvas.addEventListener('contextmenu', e => e.preventDefault())
+    canvas.addEventListener('mousedown', e => { if (e.button === 1) e.preventDefault() })
+    canvas.addEventListener('wheel', e => {
+      if (!eye.playing()) return
+      e.preventDefault()
+      eye.zoom(Math.exp(-Math.max(-160, Math.min(160, e.deltaY)) * .0013))
+    }, { passive: false })
+    document.addEventListener('pointerlockchange', () => {
+      document.body.classList.toggle('captured', this.captured)
+      this.grip = undefined
+      if (this.captured) return
+      this.released = performance.now()
+      if (!this.expected && eye.playing()) this.action('pause')
+      this.expected = false
+    })
+  }
+
+  get captured() { return document.pointerLockElement === this.canvas }
+  // Give the pointer back without treating it as a request to pause.
+  release() {
+    if (!this.captured) return
+    this.expected = true
+    document.exitPointerLock()
   }
 
   private touchSettings() {
@@ -147,11 +223,15 @@ export class Input {
       const turn = axis(pad.axes[0])
       if (turn || throttle || pressed.some(Boolean)) document.body.classList.add('gamepad')
       const actions: [number, Action][] = [[9, 'pause'], [2, 'camera'], [3, 'reset'],
-        [1, 'weapon'], [5, 'right'], [0, 'fight'], [14, 'p-prev'], [15, 'p-next'], [12, 'b-prev'], [13, 'b-next']]
+        [1, 'weapon'], [5, 'right'], [4, 'power'], [11, 'center'], [0, 'fight'], [14, 'p-prev'], [15, 'p-next'], [12, 'b-prev'], [13, 'b-next']]
       for (const [index, action] of actions) {
         if (pressed[index] && !this.lastButtons[index]) this.action(action)
       }
       this.lastButtons = pressed
+      const now = performance.now(), dt = Math.min(.1, (now - this.polled) / 1000)
+      this.polled = now
+      const x = axis(pad.axes[2] ?? 0), y = axis(pad.axes[3] ?? 0)
+      if ((x || y) && this.eye.playing()) this.eye.look(x * 2.9 * dt, y * 1.7 * dt * (profile.camera.invert ? -1 : 1))
       result.turn ||= turn
       result.throttle ||= throttle
       result.brake ||= pressed[0]

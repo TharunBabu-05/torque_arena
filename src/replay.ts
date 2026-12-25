@@ -9,14 +9,16 @@ type Clip = { frames: Frame[]; tick: number; target: number; power: number }
 export class Highlights {
   private recent: Frame[] = []
   private seen = 0
+  private noted = 0
   best?: Clip
 
   record(match: Combat) {
     const last = this.recent.at(-1)
     if (last && last.tick === match.tick) return
     if (match.impacts.length === this.seen && match.tick%2 && !match.result && last && match.tick-last.tick<2) return
-    const frame = snapshot(match,this.seen)
+    const frame = snapshot(match,this.seen,this.noted)
     this.seen = match.impacts.length
+    this.noted = match.moments.length
     this.recent.push(frame)
     while (this.recent[0].tick < frame.tick-78) this.recent.shift()
     if (this.best && frame.tick <= this.best.tick+102) this.best.frames.push(frame)
@@ -43,7 +45,8 @@ export class Playback {
   constructor(live: Simulation, clip: Clip) {
     this.clip = clip
     this.cursor = clip.frames[0].tick
-    this.sim = new Simulation(live.combat!.robots.map(r=>r.model), live.localIndex, live.venue)
+    this.sim = new Simulation(live.combat!.robots.map(({model,look,name,team})=>({model,look,name,team})),
+      live.localIndex, live.venue, live.combat!.rules)
     this.advance(0)
   }
 

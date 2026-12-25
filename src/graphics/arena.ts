@@ -78,7 +78,7 @@ function barrier() {
 export function arena(scene: T.Scene) {
   floor(scene)
   scene.background = new T.Color(0x0c1622)
-  scene.fog = new T.FogExp2(0x0b1928, 0.025)
+  scene.fog = new T.FogExp2(0x0b1928, 0.016)
   const shell = paint(0x171f2b)
   const black = paint(0x090d13, 0.23)
   const steel = paint(0x647083)
@@ -98,7 +98,13 @@ export function arena(scene: T.Scene) {
     const side = new T.Group()
     side.rotation.y = -wall * Math.PI / 2
     side.translateZ(-HALF)
+    // The bays stretch with the arena. The gate and the sign keep their shape.
+    side.scale.x = HALF / 9
     scene.add(side)
+    const gate = new T.Group()
+    gate.scale.x = 9 / HALF * 1.2
+    gate.scale.y = 1.12
+    side.add(gate)
     // Service galleries, steel cross-bracing and walkways outside the glass.
     box(side, black, 26, 10, 0.25, 0, 4, -4.6)
     for (let level = 0; level < 3; level++) {
@@ -172,16 +178,17 @@ export function arena(scene: T.Scene) {
       box(side, red, 0.13, 0.09, 0.13, s * 1.96, 3.39, -0.055)
       flare(side, 0xff2703, 0.8, s * 1.96, 3.39, 0.04, 0.72, 0.62)
     }
-    panel(side, shutter(wall + 1), 3.16, 2.62, 0, 1.31, -0.05)
+    panel(gate, shutter(wall + 1), 3.16, 2.62, 0, 1.31, -0.05)
     for (const s of [-1, 1]) {
       box(side, black, 0.26, 2.4, 0.035, s * 1.82, 1.35, 0.02)
       for (let n = 0; n < 12; n++) {
         box(side, n < 3 ? gold : steel, 0.18, 0.065, 0.055, s * 1.82, 0.36 + n * 0.176, 0.051).rotation.z = -s * 0.4
       }
     }
-    box(side, shell, 4.18, 0.77, 0.32, 0, 2.9, -0.12)
-    panel(side, title, 4, 0.59, 0, 2.9, 0.05)
-    box(side, tube, 2.82, 0.045, 0.07, 0, 2.53, 0.045)
+    box(gate, shell, 4.18, 0.77, 0.32, 0, 2.9, -0.12)
+    panel(gate, title, 4, 0.59, 0, 2.9, 0.05)
+    box(gate, tube, 2.82, 0.045, 0.07, 0, 2.53, 0.045)
     batch(side)
+    batch(gate)
   }
 }

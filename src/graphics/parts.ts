@@ -107,6 +107,18 @@ export function flare(parent: T.Object3D, color: number, opacity: number,
   return sprite
 }
 
+// Soft colored light on the floor beneath a robot.
+export function glowPlate(parent: T.Object3D, color: string) {
+  const mesh = new T.Mesh(square.clone(), new T.MeshBasicMaterial({
+    color, map: haloMap, transparent: true, opacity: .5, depthWrite: false, blending: T.AdditiveBlending, toneMapped: false,
+  }))
+  mesh.rotation.x = -Math.PI / 2
+  mesh.position.y = -.195
+  mesh.scale.set(2.1, 2.5, 1)
+  parent.add(mesh)
+  return mesh
+}
+
 export function shadow(size: number) {
   const ctx = drawing(128)
   ctx.filter = 'blur(10px)'

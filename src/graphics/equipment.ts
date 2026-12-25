@@ -2,6 +2,7 @@ import * as T from 'three'
 import { type Model, specs } from '../robot'
 import { box } from './parts'
 import { hardware } from './finish'
+import { arsenal } from './arsenal'
 import { cut, hose, ring, screw, shaft, weld } from './machine-parts'
 
 const sides = [-1, 1]
@@ -111,6 +112,7 @@ export function equipment(body: T.Group, model: Model | undefined, coat: T.Mater
   body.add(rotor, arm)
   rotor.position.set(0, y, z)
   if (model === 'Sweeper') sweeper(body,rotor,coat,radius)
+  else if (arsenal(body,rotor,model,coat)) { /* Built from its own parts */ }
   else {
     const roller = model === 'Roller'
     const offset = roller ? .496 : .177

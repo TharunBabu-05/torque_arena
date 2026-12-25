@@ -15,7 +15,7 @@ test('the central ford slows submerged wheels in both host and guest simulations
   assert.ok(!wet(0,5.1))
   const run=(venue:Venue,predict=false)=>{
     const sim=new Simulation(['Roller','Chopper'],0,venue)
-    sim.player.reset(4.75,1,0)
+    sim.player.reset(6.4,1,0)
     const input = {...neutral,throttle:1,weapon:false}
     for (let i=0;i<22;i++) {
       if(predict) sim.predict(input)

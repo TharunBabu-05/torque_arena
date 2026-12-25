@@ -79,8 +79,6 @@
   .stick-right :is(#stick,.telemetry) { left: auto; right: var(--edge) }
   .stick-right :is(#brake,#weapon,#reset) { right: auto; left: var(--edge) }
   .stick-right :is(#camera,#right) { right: auto; left: var(--inner) }
-  #others:not(:empty) { top: calc(var(--top) + 65px); bottom: auto; font-size: 11px }
-  #others:not(:empty) ~ #count:not(:empty), .fight #others:not(:empty) ~ #notice { top: calc(var(--top) + 94px) }
   #count:not(:empty) { font-size: clamp(15px,4vw,20px) }
   #selection .inspect { min-height: 40px }
   #selection .choice button { width: clamp(36px,10.7vw,44px) }
@@ -88,10 +86,7 @@
 }
 @media(max-width: 730px) {
   #online { height: 40px; top: 48px }
-  #venues { top: 48px }
-  #venues button { height: 32px }
   .setup h1 { font-size: clamp(15px,4vw,20px) }
-  #others:not(:empty) { top: calc(var(--top) + 57px); font-size: 10px }
 }
 @media(max-width: 430px) {
   .setup h1 > span { display: block; font-size: 15px; line-height: .95 }
@@ -107,7 +102,7 @@
 }
 @media(max-width: 359px) {
   .setup h1 > span { display: none }
-  #venues button, #online { padding-inline: 5px }
+  #venues, #online { padding-inline: 5px }
   .setup nav button { width: 37px }
   nav #free { padding-inline: 7px }
   #selection .choice button { width: 33px }
@@ -133,8 +128,6 @@
   .setup .choice h2 { font-size: clamp(22px,3.7vw,31px) }
   .setup .picker p { font-size: clamp(8px,1.45vw,11px) }
   .free .location { display: none }
-  #others:not(:empty) { top: 64px }
-  #others:not(:empty) ~ #count:not(:empty), .fight #others:not(:empty) ~ #notice { top: 91px }
   .fight #notice { font-size: 14px; top: 65px }
   #menu { width: min(560px, 92vw) }
   #menu .menu-inner { padding: 14px 20px }
@@ -152,6 +145,5 @@
   .setup .picker .pilot { font-size: 10px }
   .setup .choice button { width: 31px }
   #selection .inspect { left: 88% }
-  #venues { top: 42px }
   #online { top: 42px }
 }

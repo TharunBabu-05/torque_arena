@@ -1,12 +1,74 @@
 import * as T from 'three'
 import type { Impact } from '../combat'
-import type { Model } from '../robot'
+import { specs, type Model } from '../robot'
+import { trims, type Look } from '../looks'
 import { drawing, emblem, randomSource, texture } from './parts'
 import { enamel } from './finish'
 
+// Paint the livery between the two dark end bands of the access panel.
+function livery(ctx: CanvasRenderingContext2D, pattern: number, ink: string) {
+  const random = randomSource(911)
+  ctx.save()
+  ctx.beginPath()
+  ctx.rect(0,116,512,537)
+  ctx.clip()
+  ctx.fillStyle = ctx.strokeStyle = ink
+  const shape = (...points: number[]) => {
+    ctx.beginPath()
+    for (let i=0;i<points.length;i+=2) ctx.lineTo(points[i],points[i+1])
+    ctx.fill()
+  }
+  if (pattern === 0) {
+    ctx.transform(1,0,-.28,1,92,0)
+    for (const [x,width] of [[-110,113],[15,10],[471,10],[493,155]]) ctx.fillRect(x,0,width,768)
+  } else if (pattern === 1) {
+    for (let y=60;y<760;y+=118) shape(0,y+90,256,y,512,y+90,512,y+138,256,y+48,0,y+138)
+  } else if (pattern === 2) {
+    for (const s of [0,1]) for (let i=0;i<6;i++) {
+      const x = s ? 512 : 0, d = s ? -1 : 1, y = 640-i*92
+      ctx.beginPath()
+      ctx.moveTo(x,y+60)
+      ctx.bezierCurveTo(x+d*70,y+50,x+d*60,y-20,x+d*(118+30*(i%2)),y-96)
+      ctx.bezierCurveTo(x+d*50,y-60,x+d*28,y-40,x,y-46)
+      ctx.fill()
+    }
+  } else if (pattern === 3) {
+    for (let i=0;i<46;i++) {
+      ctx.globalAlpha = i%3 ? .85 : .45
+      ctx.beginPath()
+      ctx.ellipse(random()*512,random()*768,30+random()*62,14+random()*28,random()*3,0,6.29)
+      ctx.fill()
+    }
+  } else if (pattern === 4) {
+    for (let y=0;y<12;y++) for (let x=0;x<8;x++) if ((x+y)%2) ctx.fillRect(x*64,y*64,64,64)
+  } else if (pattern === 5) {
+    ctx.lineWidth = 7
+    for (let i=0;i<22;i++) {
+      let x = Math.round(random()*16)*32, y = Math.round(random()*24)*32
+      ctx.beginPath()
+      ctx.moveTo(x,y)
+      for (let n=0;n<4;n++) {
+        if (n%2) x += (random()>.5?1:-1)*64
+        else y += (random()>.5?1:-1)*96
+        ctx.lineTo(x,y)
+      }
+      ctx.stroke()
+      ctx.beginPath()
+      ctx.arc(x,y,12,0,6.29)
+      ctx.fill()
+    }
+  } else if (pattern === 6) {
+    for (const s of [0,1]) for (let y=90;y<720;y+=74) {
+      const x = s ? 512 : 0, d = s ? -1 : 1, tip = 150+random()*90
+      shape(x,y,x+d*tip,y+44+random()*26,x,y+38)
+    }
+  }
+  ctx.restore()
+}
+
 // Keep the identification panel on the same subdivided surface as the damage.
 // Coordinates are measured from the axle plane, like the combat hit positions.
-export function accessPanel(model: Model | undefined, slot: number, color: string) {
+export function accessPanel(model: Model | undefined, look: Look, color: string) {
   const ctx = drawing(512,768)
   const w = model === 'Buzzsaw' ? .522 : model === 'Roller' ? .709 : .611
   const length = model === 'Sweeper' ? .669 : .747
@@ -14,26 +76,35 @@ export function accessPanel(model: Model | undefined, slot: number, color: strin
   const top = model === 'Roller' ? .164 : model === 'Sweeper' ? .19 : .215
   const g = new T.PlaneGeometry(w,length,26,34)
   const position = g.getAttribute('position')
-  const ink = '#111823'
+  const ink = '#111823', trim = trims[look.trim][1]
   ctx.fillStyle = color
   ctx.fillRect(0,0,512,768)
   ctx.fillStyle = ink
   ctx.fillRect(0,0,512,116)
   ctx.fillRect(0,653,512,115)
-  ctx.save()
-  ctx.transform(1,0,-.28,1,92,0)
-  for (const [x,width] of [[-110,113],[15,10],[471,10],[493,155]]) ctx.fillRect(x,0,width,768)
-  ctx.restore()
+  livery(ctx,look.pattern,trim)
   ctx.fillStyle = '#fafafa'
   ctx.font = 'italic 900 70px "Barlow Condensed"'
   ctx.textAlign = 'center'
   ctx.fillText(model?.toUpperCase() ?? 'TORQUE',256,79)
-  ctx.fillStyle = ink
+  // An outline keeps the number readable over every pattern and paint.
   ctx.font = 'italic 900 392px "Barlow Condensed"'
-  ctx.fillText('0'+(slot+1),252,517,359)
+  ctx.lineJoin = 'round'
+  ctx.lineWidth = 26
+  ctx.strokeStyle = color
+  const digits = String(look.number).padStart(2,'0')
+  ctx.strokeText(digits,252,517,359)
+  ctx.fillStyle = trim
+  ctx.fillText(digits,252,517,359)
+  ctx.lineWidth = 5
+  ctx.strokeStyle = ink
+  ctx.strokeText(digits,252,517,359)
+  ctx.fillStyle = color
+  ctx.fillRect(66,533,364,92)
+  ctx.fillStyle = ink
   ctx.fillRect(119,546,257,12)
   ctx.font = '800 31px Oxanium'
-  ctx.fillText(model === 'Roller' || model === 'Sweeper' ? '2WD   /   108 KG' : '4WD   /   108 KG',246,609)
+  ctx.fillText(specs[model ?? 'Chopper'].drive+'WD   /   '+specs[model ?? 'Chopper'].mass+' KG',246,609)
   emblem(ctx,250,712,77,color)
   ctx.fillStyle = color
   for (let i = 0; i < 5; i++) for (const s of [-1,1]) ctx.fillRect(248+s*(85+i*26),706,s*17,12)
@@ -44,7 +115,7 @@ export function accessPanel(model: Model | undefined, slot: number, color: strin
   }
   const pristine = ctx.getImageData(0,0,512,768)
   const map = texture(ctx)
-  const panel = new T.Mesh(g,enamel('#ffffff',map))
+  const panel = new T.Mesh(g,enamel('#ffffff',map,look.finish))
   panel.rotation.x = -Math.PI/2
   panel.position.set(0,top,z)
   panel.receiveShadow = true

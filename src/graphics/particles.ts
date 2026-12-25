@@ -76,12 +76,12 @@ export class Sparks {
   private readonly launch = new T.InstancedBufferAttribute(new Float32Array(512*4),4)
   private readonly time = {value:0}
   private cursor = 0
-  private rings = Array.from({length:6},()=>{
-    const mesh = new T.Mesh(new T.RingGeometry(.96,1,52),
+  private rings = Array.from({length:12},()=>{
+    const mesh = new T.Mesh(new T.RingGeometry(.94,1,64),
       new T.MeshBasicMaterial({color:0xffd695,transparent:true,depthWrite:false,blending:T.AdditiveBlending}))
     mesh.rotation.x = -Math.PI/2
     mesh.visible = false
-    return {mesh,start:-1}
+    return {mesh,start:-1,reach:2.24,life:.29}
   })
   private index = 0
   private mesh: T.Mesh
@@ -167,9 +167,14 @@ export class Sparks {
     }
     this.start.needsUpdate=this.launch.needsUpdate=true
     this.until=seconds+.92
-    if(amount<13) return
+    if(amount>=13) this.ring(p,seconds)
+  }
+
+  // Expanding floor ring for hits, shock waves and arrivals.
+  ring(p:T.Vector3, seconds:number, reach=2.24, life=.29, color=0xffd695) {
     const ring=this.rings[this.index++%this.rings.length]
-    ring.start=seconds
+    Object.assign(ring,{start:seconds,reach,life})
+    ring.mesh.material.color.setHex(color)
     ring.mesh.position.copy(p).setY(.057)
     ring.mesh.visible=true
   }
@@ -177,12 +182,12 @@ export class Sparks {
   draw(seconds:number) {
     this.time.value=seconds
     this.mesh.visible=seconds<this.until
-    for(const {mesh,start} of this.rings) {
+    for(const {mesh,start,reach,life} of this.rings) {
       if(!mesh.visible) continue
-      const f=(seconds-start)/.29
+      const f=(seconds-start)/life
       mesh.visible=f<1
-      mesh.scale.setScalar(.14+2.1*f)
-      mesh.material.opacity=.58*(1-f)**2
+      mesh.scale.setScalar(.14+(reach-.14)*(1-(1-f)**2))
+      mesh.material.opacity=(life>.4?.9:.58)*(1-f)**2
     }
   }
 }

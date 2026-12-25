@@ -51,13 +51,6 @@ nav #free, nav #practice {
 #fight svg { width: .85em }
 #rematch { margin-bottom: 16px; width: 100%; font-size: 22px; height: 50px }
 #change { margin-top: 10px; width: 100% }
-#result table { width: 100%; margin: 0 0 24px; border-collapse: collapse; text-align: center }
-#result :is(td, th) { padding: 8px; border-bottom: 1px solid #334051 }
-#result th { font: 700 13px 'Barlow'; letter-spacing: 1px; text-transform: uppercase }
-#result tr > :first-child { color: var(--gold) }
-#result tr > :last-child { color: var(--red) }
-#result tr:nth-child(4) { font-weight: bold; background: #ffffff09 }
-#result tr:last-child td { font-size: 14px; border: 0 }
 #scoreboard {
   display: flex; gap: 14px; align-items: center; position: absolute; top: var(--top); left: 50%;
   transform: translateX(-50%); color: #fff; text-shadow: 0 2px 5px #000; text-transform: uppercase;

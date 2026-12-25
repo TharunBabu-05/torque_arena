@@ -6,67 +6,84 @@ import './online.css'
 import './garage.css'
 import './final.css'
 import './mobile.css'
+import './drivers.css'
 import { Garage } from './garage'
 import { Lobby } from './net/lobby'
+import { ticker } from './net/ticker'
 import { Sound } from './audio'
 import RAPIER from '@dimforge/rapier3d-compat'
 import { Simulation, STEP } from './simulation'
-import { roster, specs, type Model } from './robot'
+import { roster, specs, type Entry } from './robot'
 import { View, views } from './graphics/view'
 import { loadSurfaces, prepareArena } from './graphics/finish'
-import { message, showResult, telemetry } from './hud'
+import { message, prepare, showResult, telemetry } from './hud'
 import { Input, type Action } from './input'
+import { el as element, pickArena, pickRobot, RulesForm, summary } from './catalog'
+import { cpu, field, mine, profile, save } from './profile'
+import type { Setup } from './net/room'
 
-const element = (id: string) => document.getElementById(id)!
 const canvas = document.querySelector<HTMLCanvasElement>('#arena')!
 const menu = document.querySelector<HTMLDialogElement>('#menu')!
 const result = document.querySelector<HTMLDialogElement>('#result')!
-const models: [Model, Model] = ['Chopper', 'Roller']
 
 async function start() {
-  let venue: Venue = 'Steel Box'
-  try {
-    if (localStorage.getItem('torque-venue') === 'Garden Yard') venue = 'Garden Yard'
-  } catch { /* Private browsing */ }
-  element('loading-status').textContent = 'Loading ' + venue
+  element('loading-status').textContent = 'Loading ' + profile.venue
   await Promise.all([
     RAPIER.init(),
-    loadSurfaces(venue),
+    loadSurfaces(profile.venue),
     document.fonts.load('800 31px Oxanium'),
     document.fonts.load('italic 900 28px "Barlow Condensed"'),
     document.fonts.load('italic 800 28px "Barlow Condensed"'),
     document.fonts.load('800 28px "Barlow Condensed"'),
   ])
   element('loading-status').textContent = 'Preparing robots'
+  const pair = () => [mine(), cpu(profile.rival, 1)]
   let replay: Playback | undefined
   let reel = new Highlights()
-  let sim = new Simulation(models, 0, venue)
+  let sim = new Simulation(pair(), 0, profile.venue)
   const view = new View(canvas, sim)
   await view.bake()
-  const input = new Input(inputAction)
+  const playing = () => !view.preview && !replay && !document.querySelector('dialog[open]')
+  const input = new Input(inputAction, canvas, {
+    playing, look: (x, y) => view.look(x, y), zoom: factor => view.zoom(factor),
+  })
   const sound = new Sound()
   const mixer = document.querySelector<HTMLDialogElement>('#mixer')!
-  const lobby = new Lobby(() => models[0], (lineup, slot, arena) => {
-    load('fight', lineup, slot, arena)
-    return sim
-  }, arena => load('setup',undefined,0,arena), () => venue)
+  let dirty = true
+  const garage = new Garage(canvas, view, () => cpu(profile.rival, 1).look!, () => {
+    const old = sim
+    sim = new Simulation(pair(), 0, sim.venue)
+    view.load(sim)
+    old.world.free()
+    dirty = true
+  }, () => { dirty = true })
+  const lobby = new Lobby({
+    play: (lineup, slot, setup) => {
+      load('fight', { lineup, slot, ...setup })
+      return sim
+    },
+    home: arena => load('setup', { venue: arena }),
+    venue: () => profile.venue,
+    notice: message,
+    customize: done => { load('setup', { venue: sim.venue }); garage.open(0, done) },
+  })
   mixer.addEventListener('close', () => { input.clear(); previous = performance.now(); sound.pause(false) })
   element('sound').addEventListener('click', () => { input.clear(); sound.pause(!lobby.playing) })
   let previous = performance.now()
-  let onlineTimer = 0
+  let stopClock: (() => void) | undefined
   let lastStep = 0
   let accumulator = 0
   let settleTime = 0
   const animateIdle = !matchMedia('(prefers-reduced-motion: reduce)').matches
   let ambient = 0
   const idleInterval = matchMedia('(pointer: coarse)').matches ? 1 / 10 : 1 / 15
-  let dirty = true
   let weapon = true
   let right = false
-  const garage = new Garage(canvas,view,models,() => { dirty = true })
+  let power = false
 
   function toggleHelp(show: boolean) {
     element('instructions').hidden = !show
+    element('view-settings').hidden = show
     element('heading').textContent = show ? 'Controls' : 'Paused'
     element('help').textContent = show ? 'Back' : 'Controls'
     element('mode').textContent = sim.venue + ' / ' + (sim.combat ? 'Practice' : 'Free drive')
@@ -83,6 +100,7 @@ async function start() {
 
   function pause(showHelp = false) {
     input.clear()
+    input.release()
     sound.pause(!lobby.playing)
     toggleHelp(showHelp)
     if (!menu.open) menu.showModal()
@@ -101,52 +119,56 @@ async function start() {
     reel = new Highlights()
     sim.reset()
     view.reset(sim)
+    prepare(sim)
     accumulator = settleTime = 0
     weapon = true
-    right = false
+    right = power = false
     dirty = true
     sound.mode(view.preview ? 'setup' : sim.combat ? 'fight' : 'free')
     if (announce) message(sim.combat ? 'Fight!' : 'Arena reset')
   }
 
-  function load(mode: 'setup' | 'free' | 'fight', lineup?: Model[], slot = 0, arena = venue) {
+  function captions() {
+    for (const [id, model] of [['p-', profile.model], ['b-', profile.rival]] as const) {
+      element(id + 'name').textContent = model
+      element(id + 'info').textContent = specs[model].label + '  /  ' + specs[model].power
+    }
+    element('venue-choice').textContent = profile.venue
+    element('duration').textContent = summary(profile.rules)
+    const extra = profile.rules.cpus - 1
+    element('red').querySelector('.pilot')!.textContent = extra > 0 ? 'CPU  +' + extra + ' more' : 'CPU'
+  }
+
+  type Match = Partial<Setup> & { lineup?: Entry[]; slot?: number }
+  function load(mode: 'setup' | 'free' | 'fight', { lineup, slot = 0, venue = profile.venue, rules = profile.rules }: Match = {}) {
     if (replay) endReplay(false)
     garage.close()
     resume()
     result.close()
     mixer.close()
+    if (mode === 'setup') input.release()
     element('game').className = mode
     document.querySelector('.status')!.textContent = mode === 'free' ? 'Free drive' : lineup ? 'Online' : 'Practice'
     element('notice').classList.remove('visible')
     element('count').textContent = ''
-    element('others').textContent = ''
     element('start-count').hidden = true
     view.preview = mode === 'setup'
-    const same = mode === 'free' ? !sim.combat : !lineup && sim.localIndex === 0 &&
-      sim.combat?.robots.length === 2 && sim.combat.robots.every((bot, i) => bot.model === models[i])
-    element('steel').setAttribute('aria-pressed', String(arena === 'Steel Box'))
-    element('garden').setAttribute('aria-pressed', String(arena === 'Garden Yard'))
-    element('venue-name').textContent = arena
-    document.title = 'Torque Arena — ' + arena
-    canvas.setAttribute('aria-label', arena + ', 3D robot driving arena')
-    if (!same || sim.venue !== arena) {
-      const old = sim
-      sim = new Simulation(mode === 'free' ? undefined : lineup ?? models, slot, arena)
-      view.load(sim)
-      old.world.free()
-    }
-    models.forEach((model, i) => {
-      const id = i ? 'b-' : 'p-'
-      element(id + 'name').textContent = model
-      element(id + 'label').textContent = model
-      element(id + 'info').textContent = specs[model].label + '  /  ' + specs[model].drive + 'WD'
-    })
+    captions()
+    element('venue-name').textContent = venue
+    document.title = 'Torque Arena — ' + venue
+    canvas.setAttribute('aria-label', venue + ', 3D robot driving arena')
+    const old = sim
+    sim = mode === 'free' ? new Simulation(undefined, 0, venue, rules, mine())
+      : new Simulation(mode === 'setup' ? pair() : lineup ?? field(), slot, venue, mode === 'setup' ? undefined : rules)
+    view.load(sim)
+    old.world.free()
     view.mode = 0
     reset(mode === 'fight' && !lineup)
-    window.clearInterval(onlineTimer)
+    stopClock?.()
+    stopClock = undefined
     if (lineup) {
       lastStep = performance.now()
-      onlineTimer = window.setInterval(advanceRoom, 1000 * STEP)
+      stopClock = ticker(advanceRoom, 1000 * STEP)
     }
     element('rematch').textContent = lineup ? 'Return to room' : 'Rematch'
     element('rematch').hidden = !!lineup && slot !== 0
@@ -157,14 +179,15 @@ async function start() {
   const transition = document.querySelector<HTMLDialogElement>('#transition')!
   let request = 0
   async function selectArena(next: Venue) {
-    if (next === venue || transition.open) return
+    if (next === profile.venue || transition.open) return
     const pending = ++request
-    document.querySelector<HTMLElement>('#venues :focus')?.blur()
     element('transition-text').textContent = 'Loading ' + next
     element('cancel-transition').textContent = 'Cancel'
     transition.showModal()
     try {
       await prepareArena(next)
+      // Let the message paint before the arena is built.
+      await new Promise(resolve => setTimeout(resolve, 40))
     } catch {
       if (transition.open && pending === request) {
         element('transition-text').textContent = 'Could not load ' + next + '. Check your connection and try again.'
@@ -173,14 +196,31 @@ async function start() {
       return
     }
     if (!transition.open || pending !== request) return
-    venue = next
-    try { localStorage.setItem('torque-venue', venue) } catch { /* Session only */ }
+    profile.venue = next
+    save()
     transition.close()
     load('setup')
   }
   element('cancel-transition').onclick = () => transition.close()
-  element('steel').onclick = () => selectArena('Steel Box')
-  element('garden').onclick = () => selectArena('Garden Yard')
+  element('venues').onclick = () => pickArena(profile.venue, venue => void selectArena(venue))
+  element('p-pick').onclick = () => pickRobot(profile.model, model => { profile.model = model; save(); load('setup') })
+  element('b-pick').onclick = () => pickRobot(profile.rival, model => { profile.rival = model; save(); load('setup') })
+
+  const settings = document.querySelector<HTMLDialogElement>('#rules')!
+  const form = new RulesForm(element('solo-rules'), true, rules => { profile.rules = rules; save(); captions() })
+  element('setup-rules').onclick = () => { form.set(profile.rules); settings.showModal() }
+  element('rules-done').onclick = () => settings.close()
+
+  // Mouse camera settings live in the pause menu.
+  const speed = element('sensitivity') as HTMLInputElement
+  speed.value = String(profile.camera.sensitivity)
+  speed.oninput = () => { profile.camera.sensitivity = Number(speed.value); save() }
+  for (const [id, key] of [['auto-center', 'center'], ['invert', 'invert'], ['drag-look', 'drag']] as const) {
+    const box = element(id) as HTMLInputElement
+    box.checked = profile.camera[key]
+    box.onchange = () => { profile.camera[key] = box.checked; view.autoCenter = profile.camera.center; save() }
+  }
+  view.autoCenter = profile.camera.center
 
   async function fullscreen() {
     try {
@@ -226,7 +266,7 @@ async function start() {
       if (action === 'pause' || action === 'fight') endReplay()
       return
     }
-    if (transition.open || mixer.open || document.querySelector('#room[open], #quality[open]')) return
+    if (transition.open || mixer.open || document.querySelector('#room[open], #quality[open], #maps[open], #robots[open], #rules[open]')) return
     if (garage.active) return garage.control(action)
     if (result.open) {
       if (lobby.playing) {
@@ -245,20 +285,31 @@ async function start() {
     if (view.preview) {
       if (action === 'fight') return load('fight')
       if (action.endsWith('-next') || action.endsWith('-prev')) {
-        const index = action.startsWith('p') ? 0 : 1
+        const key = action.startsWith('p') ? 'model' : 'rival'
         const step = action.endsWith('-next') ? 1 : -1
-        models[index] = roster[(roster.indexOf(models[index]) + step + roster.length) % roster.length]
+        profile[key] = roster[(roster.indexOf(profile[key]) + step + roster.length) % roster.length]
+        save()
         load('setup')
       }
       return
     }
+    if (action === 'chat') return lobby.talk(true)
     if (action === 'camera') {
       view.mode = (view.mode + 1) % views.length
+      view.recenter()
       settleTime = 0
       message(views[view.mode] + ' camera')
-    } else if (action === 'reset' && !sim.combat) reset()
-    else if (action === 'weapon' && sim.combat && sim.player.weapon) weapon = !weapon
+    } else if (action === 'center') { view.recenter(); settleTime = 0 }
+    else if (action === 'reset' && !sim.combat) reset()
+    else if (sim.player.out) {
+      // A knocked-out driver changes who to watch with the same buttons.
+      if (['power', 'next', 'right'].includes(action) && !sim.player.respawn) view.spectate(sim)
+    } else if (action === 'weapon' && sim.combat && sim.player.weapon) weapon = !weapon
     else if (action === 'right' && sim.player.canRight) right = true
+    else if (action === 'power' && sim.combat) {
+      if (sim.player.power >= 100 && !sim.player.active) power = true
+      else if (!sim.player.active) message(sim.player.spec.power + ' ' + Math.floor(sim.player.power) + '% charged')
+    }
   }
 
   for (const name of ['controls', 'camera', 'reset', 'pause', 'fullscreen', 'p-next', 'p-prev',
@@ -268,6 +319,7 @@ async function start() {
       inputAction(name)
     }
   }
+  element('charge').onclick = () => { element('charge').blur(); inputAction('power') }
   if (!document.fullscreenEnabled) element('fullscreen').remove()
   element('free').onclick = element('drive').onclick = () => load('free')
   const exit = () => lobby.playing ? lobby.leave() : load('setup')
@@ -281,7 +333,7 @@ async function start() {
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) input.clear()
     previous = performance.now()
-    if (document.hidden && !replay && !menu.open && !mixer.open && !result.open && !view.preview && !lobby.playing) pause()
+    if (document.hidden && playing() && !lobby.playing) pause()
   })
   window.addEventListener('resize', () => {
     view.resize()
@@ -307,17 +359,33 @@ async function start() {
       const drive = controls()
       while (accumulator >= STEP && !sim.combat?.result) {
         view.save(sim)
-        room.step({ ...drive, weapon, right }, now)
+        room.step({ ...drive, weapon, right, power }, now)
         if (room.host) reel.record(sim.combat!)
-        right = false
+        right = power = false
         accumulator -= STEP
       }
     }
     room.flush(now)
     if (!room.host) reel.record(sim.combat!)
+    // Nothing is drawn in a hidden tab, so finish the match from here.
+    if (sim.combat!.result && document.hidden) finish()
+  }
+
+  function finish() {
+    if (result.open || !sim.combat?.result) return
+    stopClock?.()
+    stopClock = undefined
+    input.release()
+    menu.close()
+    mixer.close()
+    lobby.talk(false)
+    sound.mode('result', sim.combat.result.winners.includes(sim.localIndex))
+    element('watch').hidden = !reel.best
+    showResult(sim.combat, sim.localIndex)
   }
 
   function tick(now: number) {
+    requestAnimationFrame(tick)
     const drive = controls()
     const room = lobby.playing ? lobby.room : undefined
     const blocked = menu.open || mixer.open
@@ -329,11 +397,11 @@ async function start() {
       sound.update(replay.sim,view.camera,0)
       element('timeline').style.transform = 'scaleX(' + replay.progress + ')'
       if (done) endReplay()
-      requestAnimationFrame(tick)
       return
     }
-    if (drive.throttle || drive.turn || drive.brake || !sim.resting) settleTime = 0
-    if (animateIdle && sim.venue === 'Garden Yard' && (view.preview || settleTime>=.7)
+    // The mouse can turn the view while the robot is parked.
+    if (drive.throttle || drive.turn || drive.brake || !sim.resting || view.orbit.idle < .5) settleTime = 0
+    if (animateIdle && view.animated && (view.preview || settleTime>=.7)
         && !document.hidden && !document.querySelector('dialog[open]')) {
       ambient+=dt
       if (ambient >= idleInterval) {
@@ -352,9 +420,9 @@ async function start() {
         accumulator += dt
         while (accumulator >= STEP && !sim.combat?.result) {
           view.save(sim)
-          sim.step({ ...drive, weapon, right })
+          sim.step({ ...drive, weapon, right, power })
           if (sim.combat) reel.record(sim.combat)
-          right = false
+          right = power = false
           accumulator -= STEP
         }
       }
@@ -363,18 +431,10 @@ async function start() {
       if (countdown) element('start-count').textContent = String(Math.ceil(countdown / 60))
       if (sim.combat?.result) accumulator = 0
       view.draw(sim, sim.combat?.result || (room && !room.host) ? 1 : accumulator / STEP, dt)
-      telemetry(sim, drive, view, !!room)
+      telemetry(sim, drive, view)
       sound.update(sim, view.camera, countdown)
-      if (sim.combat?.result) {
-        window.clearInterval(onlineTimer)
-        menu.close()
-        mixer.close()
-        sound.mode('result', sim.combat.result.winner === sim.player)
-        element('watch').hidden = !reel.best
-        showResult(sim.combat, sim.localIndex, !!room)
-      }
+      if (sim.combat?.result) finish()
     }
-    requestAnimationFrame(tick)
   }
   load('setup')
   tick(previous)

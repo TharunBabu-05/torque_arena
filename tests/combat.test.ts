@@ -4,10 +4,11 @@ import RAPIER from '@dimforge/rapier3d-compat'
 import { Vector3 } from 'three'
 import { Simulation, neutral, type Drive } from '../src/simulation.ts'
 import { COUNT_OUT, ROUND, hazards } from '../src/combat.ts'
-import { STEP, roster, type Model } from '../src/robot.ts'
+import { HALF, STEP, roster as all, specs, spins, type Model } from '../src/robot.ts'
 import { Sweep } from '../src/weapons.ts'
 
 await RAPIER.init()
+const roster = all.filter(model => spins(specs[model].kind))
 
 function round(player: Model = 'Chopper', rival: Model = 'Roller') {
   const sim = new Simulation([player, rival])
@@ -27,9 +28,9 @@ test('each weapon stores rotational energy, reaches full speed and coasts down',
     run(30)
     assert.ok(a.omega > 0 && a.omega < a.spec.max)
     assert.equal(a.energy, 0.5 * a.spec.inertia * a.omega ** 2)
-    run(150)
+    run(240)
     assert.equal(a.omega, a.spec.max)
-    run(180, { weapon: false })
+    run(260, { weapon: false })
     assert.equal(a.omega, 0)
     sim.world.free()
   }
@@ -66,7 +67,7 @@ test('energy transfers to recoil, target impulse, damage and spinner slowdown', 
     assert.ok(a.energy < energy * 0.1)
     assert.ok(b.hull < 100)
     assert.ok(a.body.linvel().z > 0 && b.body.linvel().z < 0)
-    if (model !== 'Sweeper') assert.ok(b.body.linvel().y > 1)
+    if (a.spec.lift > 0.5) assert.ok(b.body.linvel().y > 1)
     run(15)
     assert.equal(a.hits, 1)
     sim.world.free()
@@ -171,7 +172,7 @@ test('a fully spun Roller leans on one drive wheel during a fast pivot', () => {
 
 test('striking the wall spends rotor energy and pushes the chassis back', () => {
   const { sim, a, run } = round('Sweeper')
-  a.reset(0, -7.25, 0)
+  a.reset(0, -HALF + 1.75, 0)
   a.omega = a.spec.max
   run(1)
   assert.ok(a.weapon < 100 && a.omega < a.spec.max / 2)

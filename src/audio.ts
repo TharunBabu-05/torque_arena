@@ -1,8 +1,9 @@
-import { wet } from './venue'
+import { ground, layouts } from './venue'
 import { Vector3, type Camera } from 'three'
-import type { Robot } from './robot'
+import { spins, type Robot } from './robot'
+import { MAX_DRIVERS } from './rules'
 import type { Simulation } from './simulation'
-import { hazards, phase } from './combat'
+import { phase } from './combat'
 
 type Sample = 'Redline' | 'steel' | 'arena'
 type Scene = 'setup' | 'free' | 'fight' | 'result' | 'replay'
@@ -55,6 +56,7 @@ class Motors {
   private readonly tire: GainNode
   private readonly position: PannerNode
   private readonly spray: GainNode
+  private readonly band: BiquadFilterNode
   private readonly ctx: AudioContext
 
   constructor(ctx: AudioContext, output: GainNode) {
@@ -69,7 +71,7 @@ class Motors {
     const wash = ctx.createBufferSource()
     wash.loop = true
     wash.buffer = noise
-    const band = ctx.createBiquadFilter()
+    const band = this.band = ctx.createBiquadFilter()
     band.type = 'bandpass'
     band.frequency.value = 1750
     band.Q.value = .64
@@ -89,7 +91,7 @@ class Motors {
     this.whine = voice([0, 0.85, 0.18, 0.03], gain(ctx, this.spin, 0.21))
   }
 
-  update(bot?: Robot, armed = false, garden = false, rate = 1) {
+  update(bot?: Robot, armed = false, venue: Simulation['venue'] = 'Steel Box', rate = 1) {
     const c = this.ctx
     if (!bot || bot.out || !bot.hull) {
       ease(c, this.spray.gain, 0)
@@ -101,17 +103,23 @@ class Motors {
     this.position.setPosition(x, y, z)
     const speed = Math.min(1, (bot.speed + Math.abs(bot.body.angvel().y) * 0.51) / bot.spec.speed)
     const ratio = armed ? bot.omega / bot.spec.max : 0
-    const teeth = { Chopper: 8, Roller: 9, Sweeper: 7, Buzzsaw: 13 }[bot.model]
-    const water = garden && y<.36 && wet(x,z)
-    if (water && speed>.25 && this.spray.gain.value<.01)
+    const { kind, teeth } = bot.spec
+    const patch = y<.36 ? ground(venue,x,z)?.kind : undefined
+    if (patch === 'water' && speed>.25 && this.spray.gain.value<.01)
       this.spray.gain.setValueAtTime(.64*speed,c.currentTime)
-    ease(c,this.spray.gain,water ? speed*.19 : 0,.083)
-    const hz = (35 + teeth * bot.omega / (2 * Math.PI))*rate
+    // The same noise becomes splashing, sand, ice, sizzling lava or a flame.
+    const wash = patch === 'water' ? speed*.19 : patch === 'sand' ? speed*.13 : patch === 'ice' ? speed*.06 :
+      patch === 'lava' ? .16 : 0
+    const torch = armed && kind === 'flame' ? ratio*(bot.active ? .2 : .055) : 0
+    ease(c,this.spray.gain,Math.max(wash,torch),.083)
+    ease(c,this.band.frequency,torch>wash ? 620 : patch === 'sand' ? 900 : patch === 'ice' ? 4200 : patch === 'lava' ? 3100 : 1750)
+    // Only spinning weapons whine. The others idle on a low hydraulic hum.
+    const hz = (spins(kind) ? 35 + teeth * bot.omega / (2 * Math.PI) : 46 + ratio*38)*rate
     ease(c, this.motor.frequency, (38 + speed * 146)*rate)
     ease(c, this.tire.gain, speed * 0.108)
     ease(c, this.rotor.frequency, hz, 0.065)
     ease(c, this.whine.frequency, hz * 2.035, 0.082)
-    ease(c, this.spin.gain, ratio * (0.067 + 0.009 * Math.sin(2 * bot.angle)))
+    ease(c, this.spin.gain, (spins(kind) ? ratio * (bot.active ? .085 : 0.067) + ratio * 0.009 * Math.sin(2 * bot.angle) : ratio * .017))
   }
 }
 
@@ -124,16 +132,20 @@ export class Engine {
   private readonly crowd = gain(this.ctx, this.master)
   private readonly duck = gain(this.ctx, this.music, 1)
   private readonly filter = this.ctx.createBiquadFilter()
-  private readonly motors = Array.from({ length: 4 }, () => new Motors(this.ctx, this.effects))
+  private readonly motors = Array.from({ length: MAX_DRIVERS }, () => new Motors(this.ctx, this.effects))
   private readonly noise = this.ctx.createBuffer(1, this.ctx.sampleRate, this.ctx.sampleRate)
   private readonly samples: Partial<Record<Sample, AudioBuffer>> = {}
   private readonly forward = new Vector3()
   private readonly up = new Vector3()
+  private readonly ear = new Vector3()
   private readonly menu = gain(this.ctx, this.filter)
   private score?: { source: AudioBufferSourceNode; volume: GainNode }
   private scene: Scene = 'setup'
   private seen = 0
+  private noted = 0
   private pieces = 0
+  private ready = false
+  private voices = 0
   private lastTick = 0
   private lastSpeed = 0
   private lastCue = ''
@@ -213,7 +225,9 @@ export class Engine {
   private sample(name: Sample, start: number, seconds: number, rate: number, volume: number, pos?: Vector3) {
     const c = this.ctx
     const buffer = this.samples[name]
-    if (!buffer) return
+    // Eight robots can collide at once. Past this many the mix only gets muddy.
+    if (!buffer || this.voices > 18) return
+    this.voices++
     const source = c.createBufferSource()
     source.buffer = buffer
     source.playbackRate.value = rate
@@ -226,7 +240,7 @@ export class Engine {
     level.gain.linearRampToValueAtTime(0, end)
     source.connect(level)
     source.start(c.currentTime, start, seconds)
-    source.onended = () => { level.disconnect(); panner?.disconnect() }
+    source.onended = () => { this.voices--; level.disconnect(); panner?.disconnect() }
   }
 
   pulse(frequency: number, target: number, duration: number, strength: number) {
@@ -261,6 +275,19 @@ export class Engine {
     }
   }
 
+  // Each charged power has its own short signature on top of a rising swell.
+  private power(bot: Robot, local: boolean) {
+    const near = local ? 1 : Math.max(.12, 1 - bot.position.distanceTo(this.ear) / 16)
+    const { model } = bot, v = .3 * near
+    this.pulse(170, 760, .3, v * .7)
+    if (model === 'Warhammer' || model === 'Flipjack') { this.pulse(96, 24, .85, v * 2); this.sample('steel', 8, 1.9, .6, .7 * near, bot.position) }
+    else if (model === 'Cyclone') for (const f of [2400, 1700, 1100, 640]) this.pulse(f, f * .4, .3 + f / 9000, v * .5)
+    else if (model === 'Scorch') { this.flame(bot.position.x, bot.position.z); this.pulse(80, 44, .9, v) }
+    else if (model === 'Mantis') { this.pulse(1500, 190, .24, v); this.sample('steel', 4, 1.2, 1.7, .5 * near, bot.position) }
+    else if (model === 'Bulwark') { this.pulse(220, 110, .7, v); this.pulse(331, 165, .7, v * .7) }
+    else { this.pulse(260, 1250, .42, v); this.pulse(130, 620, .42, v * .8) }
+  }
+
   private flame(x: number, z: number) {
     const c = this.ctx
     const p = spatial(c, this.effects)
@@ -280,7 +307,8 @@ export class Engine {
 
   mode(scene: Scene, win = false) {
     this.scene = scene
-    this.seen = this.pieces = this.lastTick = this.lastSpeed = 0
+    this.ready = false
+    this.seen = this.noted = this.pieces = this.lastTick = this.lastSpeed = 0
     this.lastCue = ''
     const battle = scene === 'fight'
     this.stopScore()
@@ -315,29 +343,49 @@ export class Engine {
     listener.setPosition(camera.position.x, Math.min(5.5, camera.position.y), camera.position.z)
     listener.setOrientation(this.forward.x, this.forward.y, this.forward.z, this.up.x, this.up.y, this.up.z)
     this.motors.forEach((m, i) => m.update(match ? match.robots[i] : i === 0 ? sim.player : undefined,
-      !!match, sim.venue === 'Garden Yard', this.scene === 'replay' ? .53 : 1))
+      !!match, sim.venue, this.scene === 'replay' ? .53 : 1))
     if (this.lastSpeed - sim.speed > 2.8) this.impact(12, sim.player.position)
     this.lastSpeed = sim.speed
+    this.ear.copy(sim.player.position)
     if (!match) return
     if (!countdown && !match.result && this.scene === 'fight' && !this.score) this.startScore(match.tick / 60)
     while (this.seen < match.impacts.length) {
       const hit = match.impacts[this.seen++]
-      if (hit.kind === 'metal') this.impact(hit.amount, hit.target.position)
+      if (hit.kind === 'metal' && match.tick - hit.tick < 60) this.impact(hit.amount, hit.target.position)
     }
-    while (this.pieces < match.fragments.length) {
-      const piece = match.fragments[this.pieces++]
+    while (this.noted < match.moments.length) {
+      const { kind, id, other, tick } = match.moments[this.noted++]
+      if (match.tick - tick > 60) continue
+      const bot = match.robots[id], local = id === sim.localIndex
+      if (kind === 'power') this.power(bot, local)
+      else if (kind === 'slam') this.impact(40, bot.position)
+      else if (kind === 'ko') {
+        this.impact(44, bot.position)
+        this.sample('arena', 6.3, 5.3, 1.05, .9)
+        if (other === sim.localIndex) { this.pulse(523, 523, .16, .22); this.pulse(784, 1046, .5, .26) }
+        if (local) this.pulse(210, 38, .8, .4)
+      } else if (kind === 'spawn' && local) this.pulse(240, 960, .45, .26)
+    }
+    const charged = sim.player.power >= 100
+    if (charged && !this.ready && !sim.player.out) { this.pulse(660, 660, .1, .2); this.pulse(990, 1320, .34, .2) }
+    this.ready = charged
+    // Serial numbers keep counting after a rebuilt robot clears its debris.
+    for (const piece of match.fragments) {
+      if (piece.serial <= this.pieces) continue
+      this.pieces = piece.serial
       this.sample('steel', 8.48, 1.36, 1 + Math.random() * 0.3, 0.52, piece.target.position)
     }
-    if (sim.venue === 'Steel Box') for (const h of hazards) {
+    if (match.rules.traps) for (const h of layouts[sim.venue].traps) {
       if (phase(this.lastTick, h.offset) <= phase(match.tick, h.offset)) continue
       if (h.kind === 'fire') this.flame(h.x, h.z)
       else this.sample('steel', h.kind === 'hammer' ? 0 : 4, 1.88, 1, 0.52, new Vector3(h.x, 0, h.z))
     }
     this.lastTick = match.tick
-    const ko = Math.max(...match.robots.map(r => r.out ? 0 : r.immobilized))
+    // Only this driver's own count-out beeps. Eight of them would not stop.
+    const ko = sim.player.out ? 0 : sim.player.immobilized
     const cue = countdown ? 'start' + Math.ceil(countdown / 60) : ko >= 45 ? 'ko' + Math.ceil(ko / 60) : ''
     if (cue !== this.lastCue && (cue || this.lastCue.startsWith('start'))) {
-      this.pulse(countdown ? 640 : cue ? 330 : 1080, cue ? 310 : 850, cue ? 0.16 : 0.4, 0.24)
+      if (!match.robots[sim.localIndex].out || countdown) this.pulse(countdown ? 640 : cue ? 330 : 1080, cue ? 310 : 850, cue ? 0.16 : 0.4, 0.24)
     }
     this.lastCue = cue
   }
@@ -381,7 +429,7 @@ export class Sound {
     }, true)
     const toggle = () => { this.muted = !this.muted; this.apply() }
     window.addEventListener('keydown', e => {
-      if (e.code === 'KeyM' && !e.repeat && !e.ctrlKey && !e.metaKey && !document.querySelector('#room[open]')) toggle()
+      if (e.code === 'KeyM' && !e.repeat && !e.ctrlKey && !e.metaKey && !(e.target instanceof HTMLInputElement && e.target.type !== 'range')) toggle()
     })
     el('sound').onclick = () => mixer.showModal()
     el('audio-done').onclick = () => mixer.close()

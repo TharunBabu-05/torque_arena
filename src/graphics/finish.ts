@@ -1,4 +1,4 @@
-import type { Venue } from '../venue'
+import { HALF, type Venue } from '../venue'
 import * as T from 'three'
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js'
 import { drawing, paint, randomSource, texture } from './parts'
@@ -85,7 +85,7 @@ export function arenaReflections(mat: T.MeshStandardMaterial, gain: number) {
       vec3 worldEye = (vec4(vViewPosition, 0.) * viewMatrix).xyz;
       vec3 worldPoint = cameraPosition - worldEye;
       vec3 ray = reflect(-normalize(worldEye), transformNormalByInverseViewMatrix(normal, viewMatrix));
-      vec3 wall = mix(vec3(-9.,0.,-9.), vec3(9.,6.,9.), step(vec3(0.),ray));
+      vec3 wall = mix(vec3(-${HALF}.,0.,-${HALF}.), vec3(${HALF}.,6.,${HALF}.), step(vec3(0.),ray));
       vec3 limits = (wall - worldPoint) / (ray + 1.e-6);
       vec3 localRay = worldPoint + ray * min(min(limits.x, limits.y),limits.z) - vec3(0.,1.1,0.);
       vec3 reflected = textureLod(arenaCapture, localRay, clamp(material.roughness*6.,1.,4.)).rgb;
@@ -110,10 +110,12 @@ const speckle = flakes()
 
 // Project the grain in part space, so the highlight moves under a continuous
 // lacquer layer and wear follows the part when it breaks off.
-export function enamel(color: string, map?: T.Texture) {
+const coats = [[.32,.32,.86,.21],[0,.3,1,.06],[.12,.62,.08,.6],[.96,.13,.7,.08]]
+export function enamel(color: string, map?: T.Texture, finish = 0) {
+  const [metalness, roughness, clearcoat, clearcoatRoughness] = coats[finish]
   const mat = new T.MeshPhysicalMaterial({
-    color, map: map ?? null, metalness: 0.32, roughness: 0.32,
-    clearcoat: map ? .51 : .86, clearcoatRoughness: map ? .31 : .21,
+    color, map: map ?? null, metalness, roughness,
+    clearcoat: map ? clearcoat*.6 : clearcoat, clearcoatRoughness: map ? clearcoatRoughness+.1 : clearcoatRoughness,
   })
   mat.onBeforeCompile = shader => {
     shader.uniforms.flakes = { value: speckle }

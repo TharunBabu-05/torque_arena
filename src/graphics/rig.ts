@@ -3,18 +3,18 @@ import { BOX_SIZE } from '../simulation'
 import { type Model, RADIUS, specs, TWO_WHEELS, WHEELS } from '../robot'
 import { equipment } from './equipment'
 import { accessPanel } from './deck'
-import { box, drawing, flare, lit, texture } from './parts'
+import { glowOf, paintOf, stock, type Look } from '../looks'
+import { box, drawing, flare, glowPlate, lit, texture } from './parts'
 import { enamel, hardware } from './finish'
 import { cut, hose, ring, screw, shaft, weld } from './machine-parts'
 
-export const colors = ['#ffb310', '#ef2436', '#20c6ff', '#53e181']
 const red = lit(0xff3422), white = lit(0xe7fbff)
 const sides = [-1, 1]
 const tires = new Map<string,T.Group>()
 
-function wheelAssembly(x: number, z: number, coat: T.Material, model: Model | undefined, slot: number) {
+function wheelAssembly(x: number, z: number, coat: T.Material, model: Model | undefined) {
   const s = Math.sign(x)
-  const key = [s, model, slot].join('/')
+  const key = [s, model, coat.uuid].join('/')
   if (!tires.has(key)) {
     const { frame, black, steel, rubber, tread, copper } = hardware()
     const g = new T.Group()
@@ -61,7 +61,7 @@ function armor(side: number, model: Model | undefined, coat: T.Material) {
   const g = new T.Group()
   const { frame, black, steel } = hardware()
   g.position.set(side*.408,.162,0)
-  const roller = model === 'Roller', sweeper = model === 'Sweeper'
+  const roller = model === 'Roller' || model === 'Scorch', sweeper = model === 'Sweeper' || model === 'Cyclone'
   const profile: [number,number][] = roller
     ? [[-.76,-.218],[-.495,-.058],[.21,.048],[.587,-.008],[.712,-.124],[.643,-.246],[-.59,-.278]]
     : sweeper ? [[-.613,-.032],[-.33,.06],[.441,.052],[.659,-.097],[.583,-.223],[-.031,-.223],[-.113,-.041]]
@@ -96,12 +96,12 @@ function armor(side: number, model: Model | undefined, coat: T.Material) {
   return g
 }
 
-export function rig(model?: Model, slot = 0) {
+export function rig(model?: Model, look: Look = stock(), seat = '#ffb310') {
   const body = new T.Group()
   const { frame, black, steel, copper, ceramic } = hardware()
-  const color = colors[slot]
-  const coat = enamel(color)
-  const panel = accessPanel(model,slot,color)
+  const color = paintOf(look, seat), glow = glowOf(look, seat)
+  const coat = enamel(color,undefined,look.finish)
+  const panel = accessPanel(model,look,color)
   const top = panel.top, drum = model === 'Roller', sweep = model === 'Sweeper'
   const coverWidth = drum ? .372 : .328
   // Bent lower tub with a removable skid plate and a raised access lip.
@@ -160,13 +160,30 @@ export function rig(model?: Model, slot = 0) {
   for (let n=-5;n<=5;n++) box(body,frame,.019,.05,.156,n*.031,.161,aft+.105,.004)
   box(body,black,.271,.157,.065,0,.005,.69,.012)
   for (let n=-3;n<=3;n++) box(body,frame,.018,.12,.041,n*.032,.008,.716,.005).rotation.z = .22
+  // Light strips and the pool of light below the chassis.
+  if (glow) {
+    const strip = lit(new T.Color(glow).getHex())
+    for (const s of sides) box(body,strip,.016,.022,.62,s*.482,-.128,.05)
+    box(body,strip,.5,.018,.014,0,-.13,.716)
+    glowPlate(body,glow)
+  }
   const { rotor, arm } = equipment(body,model,coat)
   weld(body)
   const plates = sides.map(s=>armor(s,model,coat))
   const layout = model && specs[model].drive === 2 ? TWO_WHEELS : WHEELS
-  const wheels = layout.map(([x,z])=>wheelAssembly(x,z,coat,model,slot))
+  const wheels = layout.map(([x,z])=>wheelAssembly(x,z,coat,model))
   body.add(...plates,...wheels,panel.panel)
-  return { body, wheels, plates, rotor, arm, panel }
+  // Wheels share geometry within a robot, so release each buffer once.
+  function dispose() {
+    const parts = new Set<T.BufferGeometry>()
+    for (const root of [body,rotor,arm,...plates,...wheels]) root.traverse(o => { if (o instanceof T.Mesh) parts.add(o.geometry) })
+    for (const g of parts) g.dispose()
+    for (const s of sides) tires.delete([s, model, coat.uuid].join('/'))
+    panel.panel.material.map?.dispose()
+    panel.panel.material.dispose()
+    coat.dispose()
+  }
+  return { body, wheels, plates, rotor, arm, panel, dispose }
 }
 
 export function crateModel() {

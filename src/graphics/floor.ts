@@ -51,7 +51,7 @@ function plateMap() {
       }
     }
   }
-  const map = texture(ctx, 4)
+  const map = texture(ctx, 6)
   map.anisotropy = 4
   return map
 }
@@ -150,7 +150,7 @@ function illumination() {
 }
 
 // Grayscale depth below the plate surface. The chamfer, socket recess and
-// hex keyway are separate steps in the relief, shared by all 64 tiles.
+// hex keyway are separate steps in the relief, shared by all 144 tiles.
 function relief() {
   const ctx = drawing(512)
   ctx.fillStyle = 'white'

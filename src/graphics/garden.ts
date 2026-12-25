@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { art, quality } from './finish'
 import { batch, box, drawing, emblem, paint, panel, randomSource, texture } from './parts'
-import { pools, wet } from '../venue'
+import { HALF, pools, wet } from '../venue'
 import type { Robot } from '../robot'
 
 function railing(parent: T.Group) {
@@ -18,7 +18,7 @@ function railing(parent: T.Group) {
   sign.fillText('GARDEN YARD', 845, 196)
   emblem(sign, 205, 127, 161, '#ffb42c')
   for (const x of [28,1496]) for (const y of [24,224]) sign.fillRect(x,y,11,11)
-  const name = new T.MeshStandardMaterial({ map:texture(sign) })
+  const title = new T.MeshStandardMaterial({ map:texture(sign) })
   const flags = new T.BufferGeometry()
   flags.setAttribute('position', new T.Float32BufferAttribute([-.19,0,0, 0,-.43,0, .19,0,0],3))
   flags.computeVertexNormals()
@@ -26,7 +26,11 @@ function railing(parent: T.Group) {
     const side = new T.Group()
     parent.add(side)
     side.rotation.y = k*Math.PI/2
-    side.translateZ(-9)
+    side.translateZ(-HALF)
+    side.scale.x = HALF/9
+    const name = new T.Group()
+    name.scale.x = 9/HALF*1.1
+    side.add(name)
     box(side,green,18,.4,.25,0,.2,-.12)
     for (let n=0;n<4;n++) box(side, wood,18,.132,.12,0,.48+n*.151,-.17)
     for (const y of [.37,1.05]) box(side,bone,18,.07,.16,0,y,-.069)
@@ -49,10 +53,11 @@ function railing(parent: T.Group) {
       flag.rotation.z = cord.rotation.z
       side.add(flag)
     }
-    box(side,green,5.54,1.01,.11,0,.85,-.032)
-    panel(side,name,5.42,.91,0,.85,.031)
-    box(side,yellow,5.54,.053,.13,0,1.37,-.02)
+    box(name,green,5.54,1.01,.11,0,.85,-.032)
+    panel(name,title,5.42,.91,0,.85,.031)
+    box(name,yellow,5.54,.053,.13,0,1.37,-.02)
     batch(side,true)
+    batch(name,true)
   }
 }
 
@@ -86,9 +91,9 @@ function grove(root: T.Group, clock: T.IUniform<number>) {
       outgoingLight += diffuseColor.rgb*(.13+.72*backlight)*vec3(1.18,1.,.57);
       #include <opaque_fragment>`)
   }
-  const crown = new T.InstancedMesh(new T.PlaneGeometry(),leaves,3600)
+  const crown = new T.InstancedMesh(new T.PlaneGeometry(),leaves,4000)
   const trunk = new T.InstancedMesh(new T.CylinderGeometry(.52,1,1,7),paint(0x594031,0,.98),256)
-  const flower = new T.InstancedMesh(new T.IcosahedronGeometry(1),paint(0xffffff,0),1152)
+  const flower = new T.InstancedMesh(new T.IcosahedronGeometry(1),paint(0xffffff,0),1200)
   const m = new T.Object3D()
   let a = 0, b = 0, c = 0
   function stem(from:T.Vector3, to:T.Vector3, width:number) {
@@ -109,7 +114,7 @@ function grove(root: T.Group, clock: T.IUniform<number>) {
   for(let k=0;k<4;k++){
     const p = (x:number,y:number,z:number)=>new T.Vector3(x,y,z).applyAxisAngle(new T.Vector3(0,1,0),k*Math.PI/2)
     for (let i=-2;i<=2;i++) {
-      const foot = p(i*4.7+rand()*1.7,0,-10.7-rand()*2.6)
+      const foot = p(i*6.6+rand()*2,0,-HALF-1.7-rand()*2.9)
       const fork = foot.clone().add(new T.Vector3(rand()-.5,1.4+rand()*2,rand()-.5))
       stem(foot,fork,.22+rand()*.29)
       for (let n=0;n<6;n++) {
@@ -119,8 +124,8 @@ function grove(root: T.Group, clock: T.IUniform<number>) {
           foliage(end.x+rand()*2.7-1.35,end.y+rand()*2.4-1.2,end.z+rand()*2.7-1.35,1.1+rand()*1.63)
       }
     }
-    for (let i=0;i<[75,125,160,185][quality];i++) {
-      const loc = p(rand()*20-10,.85+rand()*.62,-9.75-rand()*.9)
+    for (let i=0;i<[110,180,230,280][quality];i++) {
+      const loc = p(rand()*30-15,.85+rand()*.62,-HALF-.75-rand()*.9)
       foliage(loc.x,loc.y,loc.z,.75+rand()*.8)
       m.position.copy(loc)
       m.position.y+=.3
@@ -142,9 +147,9 @@ function grove(root: T.Group, clock: T.IUniform<number>) {
 
 function paving(root:T.Group) {
   const base = new T.MeshStandardMaterial({ map:art.paving, normalMap:art.pavingNormal, roughness:.78 })
-  art.paving.repeat.setScalar(4)
-  art.pavingNormal.repeat.setScalar(4)
-  const ground = panel(root,base,18,18,0,0,0)
+  art.paving.repeat.setScalar(6)
+  art.pavingNormal.repeat.setScalar(6)
+  const ground = panel(root,base,HALF*2,HALF*2,0,0,0)
   ground.rotation.x=-Math.PI/2
   ground.receiveShadow=true
   const line = drawing(1536)
@@ -164,14 +169,15 @@ function paving(root:T.Group) {
     for(let j=-1;j<=1;j++)line.fillRect(-79,563+j*16,158,6)
   }
   panel(root,new T.MeshStandardMaterial({map:texture(line),transparent:true,depthWrite:false}),
-    18,18,0,.003,0).rotation.x=-Math.PI/2
+    HALF*2,HALF*2,0,.003,0).rotation.x=-Math.PI/2
 }
 
 export class Garden {
   readonly root = new T.Group()
   private clock = { value:0 }
-  private ripples = Array.from({length:12},()=>new T.Vector4(0,0,-10,0))
+  private ripples = Array.from({length:24},()=>new T.Vector4(0,0,-10,0))
   private cursor = 0
+  private side = 1
   private previous = 0
 
   constructor() {
@@ -181,7 +187,7 @@ export class Garden {
     const water = new T.ShaderMaterial({
       transparent:true, depthWrite:false,
       uniforms:{
-        time:this.clock, pools:{value:pools.map(p=>new T.Vector4(...p))},
+        time:this.clock, pools:{value:pools.map(p=>new T.Vector4(p.x,p.z,p.rx,p.rz))},
         ripples:{value:this.ripples}, skyMap:{value:art.outside}, rock:{value:art.paving},
       },
       vertexShader:`
@@ -193,7 +199,7 @@ export class Garden {
       fragmentShader:`
         varying vec3 wp;
         uniform float time;
-        uniform vec4 pools[${pools.length}], ripples[12];
+        uniform vec4 pools[${pools.length}], ripples[24];
         uniform sampler2D skyMap,rock;
         void main(){
           vec2 p=wp.xz;
@@ -202,9 +208,11 @@ export class Garden {
             dist=min(dist,length((p-pools[i].xy)/pools[i].zw));
           dist+=.024*sin(p.x*6.+cos(p.y*3.))+.016*sin(p.y*11.-p.x*2.)+.009*sin(p.y*23.+p.x*15.);
           if(dist>1.105)discard;
-          vec2 slope=vec2(sin(5.*p.y+time+.6*sin(9.*p.x)),cos(8.*p.x-time+sin(p.y*5.)))*.027;
+          vec2 q=p+.35*vec2(sin(p.y*1.3+time*.3),cos(p.x*1.7-time*.25));
+          vec2 slope=(vec2(sin(4.3*q.y+q.x*2.1+time),cos(5.1*q.x-q.y*1.7-time))
+            +.6*vec2(cos(9.7*q.x+q.y*6.3-time*1.6),sin(8.9*q.y-q.x*7.1+time*1.4)))*.008;
           float crest=0.;
-          for(int i=0;i<12;i++){
+          for(int i=0;i<24;i++){
             float age=time-ripples[i].z;
             if(age<0.||age>1.45)continue;
             vec2 d=p-ripples[i].xy;
@@ -232,7 +240,7 @@ export class Garden {
           #include <colorspace_fragment>
         }`,
     })
-    const surface = panel(this.root,water,16,15,0,.039,0)
+    const surface = panel(this.root,water,20,25,0,.039,0)
     surface.rotation.x=-Math.PI/2
     surface.renderOrder=1
   }
@@ -243,15 +251,14 @@ export class Garden {
 
   draw(robots:Robot[],dt:number) {
     const time = this.clock.value += dt
-    if(time-this.previous < .105) return
+    if(time-this.previous < .16) return
     this.previous = time
+    const side = this.side *= -1
     for(const bot of robots) {
       if(bot.out || bot.position.y>.36 || bot.speed<.45) continue
-      for(const side of [-1,1]){
-        const x = bot.position.x+side*bot.right.x*.58
-        const z = bot.position.z+side*bot.right.z*.58
-        if(wet(x,z)) this.ripples[this.cursor++%this.ripples.length].set(x,z,time,Math.min(1,bot.speed*.24))
-      }
+      const x = bot.position.x+side*bot.right.x*.58
+      const z = bot.position.z+side*bot.right.z*.58
+      if(wet(x,z)) this.ripples[this.cursor++%this.ripples.length].set(x,z,time,Math.min(1,bot.speed*.24))
     }
   }
 }

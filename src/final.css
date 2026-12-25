@@ -1,29 +1,3 @@
-#venues {
-  position: absolute; top: calc(100% + 10px); left: 50%; transform: translateX(-50%);
-  pointer-events: auto; display: flex; padding: 3px; gap: 2px; background: #090f18e8;
-  border: 1px solid #b4bed247; border-radius: 6px; white-space: nowrap;
-}
-#venues button {
-  height: 31px; border: 0; border-radius: 3px; padding: 0 15px; color: #dae1eb;
-  font: 700 14px 'Barlow Condensed'; letter-spacing: .08em; text-transform: uppercase;
-}
-#venues button:hover { color: var(--gold) }
-#venues [aria-pressed=true] { background: #ffbb2430; color: var(--gold) }
-@media(max-width:730px) {
-  #venues { left: auto; transform: none; top: 46px; right: 0 }
-  #venues button { height: 26px; padding: 0 9px; font-size: 12px }
-}
-@media(max-width:360px) {
-  #venues button { padding: 0 5px; font-size: 11px }
-}
-@media(min-width:731px) and (max-width:1159px) {
-  #venues { left: 0; transform:none }
-}
-@media(min-width:1160px) {
-  .setup header #online { left: calc(50% + 120px) }
-  #venues { left: calc(50% - 100px); top: auto }
-  #venues button { height: 36px }
-}
 #result #watch {
   width: 100%; gap: 10px; color: var(--gold); background: #ffbb240d;
   border-color: #ffbd4966; margin-bottom: 12px;

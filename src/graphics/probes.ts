@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { LightProbeGridWebGL } from 'three/addons/lighting/LightProbeGridWebGL.js'
+import { HALF } from '../venue'
 import { art } from './finish'
 
 export function sky(scene: T.Scene) {
@@ -8,7 +9,9 @@ export function sky(scene: T.Scene) {
   scene.environmentRotation.y = -0.19
   const rim = new T.DirectionalLight(0xa0d7ff, 1.7)
   rim.position.set(3, 4.8, -6)
-  scene.add(rim, new T.HemisphereLight(0xc6dfff, 0x643821, 0.46))
+  const fill = new T.HemisphereLight(0xc6dfff, 0x643821, 0.46)
+  scene.add(rim, fill)
+  return { rim, fill }
 }
 
 export const keyDirection = new T.Vector3(5, -9, -3).normalize()
@@ -16,7 +19,7 @@ export const keyPower = 2.58
 export const keyTint = 0xffeed3
 
 export function probeVolume() {
-  const volume = new LightProbeGridWebGL(18, 4, 18, 6, 2, 6)
+  const volume = new LightProbeGridWebGL(HALF * 2, 4, HALF * 2, 6, 2, 6)
   volume.position.y = 2
   volume.updateBoundingBox()
   volume.intensity = 0.43

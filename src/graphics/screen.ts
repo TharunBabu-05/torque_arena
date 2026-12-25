@@ -2,15 +2,20 @@ import { Finish, fullscreen, Velocity } from './cinema'
 import * as T from 'three'
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js'
 import { quality } from './finish'
+import type { Mood } from './stages'
+
+// Rising heat bends the picture above fires and hot weapons.
+export const HEAT = 10
 
 // Integrate visibility over the angular interval between opposing horizons
 // on each view-space slice. Use depth to avoid a normal prepass.
 const fragmentShader = /* glsl */ `
 varying vec2 vUv;
 uniform sampler2D beauty, depths, velocity;
-uniform bool moving, garden;
+uniform bool moving, canopy, gloss;
+uniform vec3 haze;
 uniform float elapsed, focus;
-uniform vec4 heat[6];
+uniform vec4 heat[HEAT];
 uniform mat4 invProjection, projection, cameraWorld;
 uniform vec2 texel;
 
@@ -89,29 +94,29 @@ vec4 reflection(vec3 origin, vec3 dir) {
 // medium. The outdoor mask follows the projected canopy in world space.
 vec3 scatter(vec3 world) {
   vec3 path = world-cameraWorld[3].xyz;
-  float dist = min(length(path),20.);
+  float dist = min(length(path),26.);
   vec3 stepRay = normalize(path)*dist/10.;
   vec3 p = cameraWorld[3].xyz+stepRay*.5;
   float energy=0.;
   for(int i=0;i<10;i++) {
-    if(garden) {
+    if(canopy) {
       vec2 roof=p.xz+vec2(-.56,.33)*(7.-p.y);
       float opening=sin(roof.x*1.7+sin(roof.y*2.))+sin(roof.y*2.6+roof.x*.67);
       energy+=smoothstep(.83,1.82,opening);
     } else {
-      vec2 bank=abs(p.xz)-vec2(5.5,8.7);
+      vec2 bank=abs(p.xz)-vec2(8.55,13.6);
       float d=length(bank);
       energy+=max(0.,1.-d/(.72+.35*max(0.,3.4-p.y)));
     }
     p+=stepRay;
   }
-  return (garden?vec3(1.,.82,.49):vec3(.42,.65,1.))*energy*dist*.0016;
+  return haze*energy*dist*.0016;
 }
 vec3 exposure(vec3 p) {
   vec2 uv=vUv;
   float hot=0.;
-  for(int i=0;i<6;i++) {
-    if(heat[i].w<=0.)continue;
+  for(int i=0;i<HEAT;i++) {
+    if(heat[i].w<=0.)break;
     vec3 center=(heat[i].xyz-cameraWorld[3].xyz)*mat3(cameraWorld);
     if(center.z>-.25 || center.z<p.z-.6) continue;
     vec4 ndc=projection*vec4(center,1.);
@@ -148,7 +153,7 @@ void main() {
   if(p.z> -18. && world.y<3.) {
     float ao = gtao(p,n);
     color *= mix(1.,ao,.79);
-    if(abs(world.y)<.008 && p.z> -12. && !garden) {
+    if(abs(world.y)<.008 && p.z> -12. && gloss) {
       vec3 up = vec3(0.,1.,0.)*mat3(cameraWorld);
       vec3 incident = normalize(p);
       vec4 bounce = reflection(p+up*.014,reflect(incident,up));
@@ -164,7 +169,9 @@ export class ScreenLighting {
   private finish = new Finish()
   private moving = {value:false}
   private focus = {value:0}
-  private garden = {value:false}
+  private canopy = {value:false}
+  private gloss = {value:false}
+  private haze = {value:new T.Color()}
   private elapsed = {value:0}
   private heat = {value:[] as T.Vector4[]}
   private target = new T.WebGLRenderTarget(1,1,{
@@ -179,12 +186,12 @@ export class ScreenLighting {
     this.quad = new FullScreenQuad(new T.ShaderMaterial({
       uniforms: {
         velocity:{value:this.velocity.target.texture}, moving:this.moving, focus:this.focus,
-        garden:this.garden, elapsed:this.elapsed, heat:this.heat,
+        canopy:this.canopy, gloss:this.gloss, haze:this.haze, elapsed:this.elapsed, heat:this.heat,
         beauty: { value: this.target.texture }, depths: { value: this.target.depthTexture },
         invProjection: { value: camera.projectionMatrixInverse }, projection: { value: camera.projectionMatrix },
         cameraWorld: { value: camera.matrixWorld }, texel: { value: this.texel },
       },
-      defines: { SLICES: ultra ? 4 : 2, STEPS: ultra ? 6 : 4, RAYS: ultra ? 36 : 20 },
+      defines: { HEAT, SLICES: ultra ? 4 : 2, STEPS: ultra ? 6 : 4, RAYS: ultra ? 36 : 20 },
       depthTest: false, depthWrite: false,
       vertexShader: fullscreen,
       fragmentShader,
@@ -192,9 +199,11 @@ export class ScreenLighting {
   }
 
   draw(renderer: T.WebGLRenderer, scene: T.Scene, camera: T.PerspectiveCamera,
-       heat: T.Vector4[], garden: boolean, focus: number, moving: boolean) {
+       heat: T.Vector4[], mood: Mood, focus: number, moving: boolean) {
     this.moving.value = moving
-    this.garden.value = garden
+    this.canopy.value = !!mood.canopy
+    this.gloss.value = !!mood.gloss
+    this.haze.value.setHex(mood.haze)
     this.heat.value = heat
     this.elapsed.value = performance.now()*.001
     this.focus.value = focus

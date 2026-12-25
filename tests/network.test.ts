@@ -4,24 +4,28 @@ import RAPIER from '@dimforge/rapier3d-compat'
 import { Vector3 } from 'three'
 import { ROUND, COUNT_OUT } from '../src/combat.ts'
 import { Simulation, neutral } from '../src/simulation.ts'
-import { roster } from '../src/robot.ts'
+import { roster as all } from '../src/robot.ts'
+import { decode, encode } from '../src/net/codec.ts'
 import { Replica, snapshot, validFrame, type Frame } from '../src/net/state.ts'
 
 await RAPIER.init()
 
+const roster = all.slice(0, 4), eight = all.slice(0, 8)
 const forward = { ...neutral, throttle: 1 }
 const idle = roster.map(() => neutral)
-const wire = (f: Frame): Frame => JSON.parse(JSON.stringify(f))
+// Send every frame through the binary packet used by a real room.
+const wire = (f: Frame): Frame => decode(encode(f, 0, 0))!.frame
 
-test('two to four independently controlled robots spawn facing center and reset after a forfeit', () => {
+test('two to eight independently controlled robots spawn facing center and reset after a forfeit', () => {
   assert.throws(() => new Simulation(['Chopper']), RangeError)
-  assert.throws(() => new Simulation([...roster, 'Roller']), RangeError)
-  for (const count of [2, 3, 4]) {
-    const sim = new Simulation(roster.slice(0, count), count - 1)
+  assert.throws(() => new Simulation([...eight, 'Roller']), RangeError)
+  for (const count of [2, 3, 4, 8]) {
+    const sim = new Simulation(eight.slice(0, count), count - 1)
     const match = sim.combat!
     assert.equal(sim.player, match.robots[count - 1])
+    const start = match.robots.map(r => r.position.length())
     for (let i = 0; i < 30; i++) sim.multiplayer(match.robots.map(() => forward))
-    for (const r of match.robots) assert.ok(r.position.length() < 4.3)
+    match.robots.forEach((r, i) => assert.ok(r.position.length() < start[i] - .7))
     for (let i = 0; i < count - 1; i++) {
       assert.equal(match.result, null)
       match.forfeit(i)
@@ -67,7 +71,7 @@ test('snapshot validation rejects malformed state, extraneous drivers and invali
   assert.ok(validFrame(frame, sim))
   assert.ok(!validFrame({ ...frame, tick: -1 }, sim))
   assert.ok(!validFrame({ ...frame, bots: [...frame.bots, frame.bots[0]] }, sim))
-  assert.ok(!validFrame({ ...frame, fragments: [{ id: 2, part: 'armor', index: 2, pose: frame.bots[0].pose }] }, sim))
+  assert.ok(!validFrame({ ...frame, fragments: [{ serial: 1, id: 2, part: 'armor', index: 2, pose: frame.bots[0].pose }] }, sim))
   frame.bots[1].pose[1] = NaN
   assert.ok(!validFrame(frame, sim))
   sim.world.free()
@@ -101,7 +105,7 @@ test('guest prediction replays unacknowledged commands and smooths remote poses 
   replica.display(guest, 310)
   assert.ok(guest.speed < 0.01)
   assert.equal(guest.player.steer, 0)
-  assert.equal(guest.player.angle, match.robots[2].angle)
+  assert.ok(Math.abs(guest.player.angle - match.robots[2].angle) < 1e-4)
   assert.equal(guest.combat!.tick, match.tick)
   host.world.free()
   guest.world.free()

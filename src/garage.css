@@ -12,7 +12,7 @@
     radial-gradient(ellipse at center, transparent 48%, #0509164f);
 }
 .inspecting #arena:active { cursor: grabbing }
-#back-lineup, .orbit-actions, .garage-caption { position: absolute; text-transform: uppercase }
+#back-lineup, .orbit-actions { position: absolute; text-transform: uppercase }
 #back-lineup {
   left: var(--edge); top: var(--top); height: 44px; gap: 8px; padding: 0 21px;
   font: 700 14px 'Barlow'; letter-spacing: 1px;
@@ -23,16 +23,6 @@
 }
 .orbit-actions span { margin-right: 10px; text-shadow: 0 2px 5px black }
 .orbit-actions button { height: 44px; width: 44px; font-size: 28px }
-.garage-caption {
-  left: 50%; bottom: var(--bottom); transform: translateX(-50%); width: min(840px,92vw);
-  display: flex; align-items: center; justify-content: space-between; pointer-events: none;
-  text-shadow: 0 2px 6px #050a12; font: 700 14px 'Barlow'; letter-spacing: .08em;
-}
-#inspect-name { font-size: clamp(44px,5vw,78px); margin: 3px 0 0 }
-#class-name { color: var(--accent); white-space: pre }
-#specs { display: flex; align-items: center; color: #c5d2de; font-size: 12px }
-#specs div { padding: 4px 24px; border-left: 1px solid #e6f1ff47 }
-#specs strong { display: block; margin-top: 8px; font: 800 clamp(16px,1.6vw,26px) 'Oxanium'; color: white }
 #levels button {
   width: 100%; display: grid; grid-template-columns: 78px 1fr; gap: 6px; padding: 10px 14px;
   font: 500 14px/1.24 'Barlow'; margin: 8px 0; color: #d3e1ef; text-align: left;
@@ -45,13 +35,8 @@
 #apply-level { flex: 1.6 }
 @media(max-width:900px) {
   .setup #controls { display: none }
-  #specs div { padding: 4px 13px }
 }
 @media(max-width:700px) {
-  .garage-caption { flex-direction: column; text-align: center; gap: 20px }
-  #specs div:first-child { border: none }
-  #specs { font-size: 10px }
-  #specs strong { font-size: 14px }
   #back-lineup, .orbit-actions button { height: 38px }
   #back-lineup { padding: 0 10px }
   .orbit-actions button { width: 38px }
@@ -61,7 +46,6 @@
 }
 @media(max-width:370px) {
   .orbit-actions span, .setup h1 > img { display:none }
-  #specs div { padding: 4px 9px }
 }
 @media(max-width:345px) {
   .setup h1 > span { display: none }
@@ -70,9 +54,4 @@
 @media(max-height:570px) {
   .inspect { top: -6px; left: 85%; padding: 4px; font-size: 0 }
   .inspect svg { width: 20px; height: 20px }
-  .garage-caption { flex-direction: row; bottom: 10px; gap: 3px; text-align: left; font-size: 10px }
-  #inspect-name { font-size: 28px }
-  #specs, #class-name { font-size: 9px }
-  #specs strong { font-size: 12px }
-  #specs div { padding: 0 7px }
 }

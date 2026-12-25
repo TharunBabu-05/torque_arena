@@ -33,7 +33,7 @@ try {
     light.position.copy(keyDirection).negate()
     const volume = probeVolume()
     scene.add(light, volume)
-    volume.bake(renderer, scene, { cubemapSize: 16, near: 0.04, far: 38, bounces: 1 })
+    volume.bake(renderer, scene, { cubemapSize: 16, near: 0.04, far: 56, bounces: 1 })
     const gl = renderer.getContext()
     const { width, height, depth } = volume.texture.image
     const texture = renderer.properties.get(volume.texture).__webglTexture

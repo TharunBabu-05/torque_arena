@@ -1,5 +1,6 @@
 import { Quaternion, Vector3 } from 'three'
-import { HALF, Robot, STEP } from './robot.ts'
+import { flat, HALF, Robot, spins, STEP } from './robot.ts'
+import { clearance, type Solid } from './venue.ts'
 
 export interface Contact {
   local: Vector3
@@ -33,11 +34,13 @@ function intersects(a: Vector3, b: Vector3, x: number, y: number, z: number,
 function contact(bot: Robot, a: Vector3, b: Vector3, radius: number): Contact | undefined {
   const { spec } = bot
   // A stationary target envelope covers the hub and the rotor's cutting zone.
-  const horizontal = bot.model === 'Sweeper'
-  const w = horizontal ? 0.29 : spec.width / 2
-  const h = horizontal ? 0.065 : spec.radius * 0.84
-  const depth = horizontal ? 0.23 : spec.radius * 0.81
-  if (bot.weapon && intersects(a, b, 0, spec.y, spec.z, w + radius, h + radius, depth + radius)) {
+  let w = spec.width / 2, h = spec.radius * 0.84, depth = spec.radius * 0.81, z = spec.z
+  if (spec.kind === 'bar') { w = 0.29; h = 0.065; depth = 0.23 }
+  else if (spec.kind === 'shell') { w = 0.86; h = 0.05; depth = 0.86 }
+  else if (spec.kind === 'hammer') { w = 0.1; h = 0.16; depth = 0.25 }
+  else if (spec.kind === 'flame') { w = 0.1; h = 0.08; depth = 0.18 }
+  else if (!spins(spec.kind)) { h = 0.09; depth = spec.radius * 0.4; z -= spec.radius * 0.55 }
+  if (bot.weapon && intersects(a, b, 0, spec.y, z, w + radius, h + radius, depth + radius)) {
     return { part: 'weapon', index: 0, local: b.clone() }
   }
   for (let i = 0; i < bot.layout.length; i++) {
@@ -57,6 +60,7 @@ export class Sweep {
   private readonly points: Vector3[] = []
   private readonly previous: Vector3[] = []
   private readonly thickness: number
+  private readonly range: number
   private readonly axis = new Vector3()
   private readonly frame = new Quaternion()
   private readonly inverse = new Quaternion()
@@ -66,25 +70,35 @@ export class Sweep {
 
   constructor(robot: Robot) {
     this.robot = robot
-    const { spec, model } = robot
-    const horizontal = model === 'Sweeper'
+    const { spec } = robot, { kind } = spec
+    const horizontal = flat(kind)
     this.axis.set(horizontal ? 0 : 1, horizontal ? 1 : 0, 0)
-    this.thickness = horizontal ? 0.066 : 0.057
+    this.thickness = horizontal ? 0.066 : kind === 'flame' ? 0.13 : 0.057
+    this.range = (Math.hypot(spec.radius, spec.width / 2) + Math.abs(spec.z) + 1.4) ** 2
     const reach = spec.radius - this.thickness
     const count = Math.ceil(reach / (this.thickness * 1.6))
-    if (model === 'Roller') {
+    const add = (x: number, y: number, z: number) => this.points.push(new Vector3(x, y, z))
+    // Hinged and fixed weapons have a strike zone instead of a cutting arc.
+    const grid = (xs: number[], ys: number[], zs: number[]) => {
+      for (const x of xs) for (const y of ys) for (const z of zs) add(x, y, z)
+    }
+    if (kind === 'drum') {
       for (let n = -4; n <= 4; n++) for (let i = 0; i < 4; i++) {
-        this.points.push(new Vector3(n * 0.099, reach * Math.cos(i * Math.PI / 2), reach * Math.sin(i * Math.PI / 2)))
+        add(n * 0.099, reach * Math.cos(i * Math.PI / 2), reach * Math.sin(i * Math.PI / 2))
       }
-    } else if (model === 'Buzzsaw') {
-      for (let n = 0; n < 16; n++) {
-        this.points.push(new Vector3(0, reach * Math.cos(n * Math.PI / 8), reach * Math.sin(n * Math.PI / 8)))
-      }
-    } else {
-      for (let n = -count; n <= count; n++) {
-        const distance = reach * n / count
-        this.points.push(horizontal ? new Vector3(distance, 0, 0) : new Vector3(0, distance, 0))
-      }
+    } else if (kind === 'disc') {
+      for (let n = 0; n < 16; n++) add(0, reach * Math.cos(n * Math.PI / 8), reach * Math.sin(n * Math.PI / 8))
+    } else if (kind === 'shell') {
+      for (let n = 0; n < 12; n++) add(reach * Math.cos(n * Math.PI / 6), 0, reach * Math.sin(n * Math.PI / 6))
+    } else if (kind === 'flipper') grid([-0.36, -0.18, 0, 0.18, 0.36], [0], [-0.34, -0.56, -0.8])
+    else if (kind === 'hammer') grid([-0.12, 0, 0.12], [-0.12], [-0.86, -1.02, -1.18])
+    else if (kind === 'claw') grid([-0.3, 0, 0.3], [0], [-0.26, -0.46, -0.66])
+    else if (kind === 'ram') grid([-0.52, -0.26, 0, 0.26, 0.52], [-0.02, 0.1], [-0.3])
+    else if (kind === 'flame') {
+      for (let d = 0.35; d <= 2.2; d += 0.26) grid([-0.2 * d, 0, 0.2 * d], [0.04 * d], [-d])
+    } else for (let n = -count; n <= count; n++) {
+      const distance = reach * n / count
+      add(horizontal ? distance : 0, horizontal ? 0 : distance, 0)
     }
     this.previous = this.points.map(() => new Vector3())
   }
@@ -94,10 +108,12 @@ export class Sweep {
     this.rotation.copy(this.robot.rotation)
   }
 
-  wall() {
+  wall(solids: Solid[] = []) {
     const { robot, frame, offset, rotated, inverse } = this
     const { spec, angle, position } = robot
-    if (Math.max(Math.abs(position.x), Math.abs(position.z)) < HALF - 2.3 ||
+    if (!spins(spec.kind)) return
+    const near = solids.filter(s => clearance(s, position.x, position.z) < 2.3)
+    if ((!near.length && Math.max(Math.abs(position.x), Math.abs(position.z)) < HALF - 2.3) ||
         robot.cooldown || !robot.weapon || robot.omega < spec.max * 0.32) return
     const arc = robot.omega * STEP
     const slices = Math.ceil(arc / 0.25)
@@ -112,6 +128,9 @@ export class Sweep {
         const x = Math.abs(rotated.x) > HALF - this.thickness ? -Math.sign(rotated.x) : 0
         const z = Math.abs(rotated.z) > HALF - this.thickness ? -Math.sign(rotated.z) : 0
         if (x || z) return new Vector3(x, 0, z).normalize()
+        for (const s of near) if (rotated.y < s.h && clearance(s, rotated.x, rotated.z) < this.thickness) {
+          return new Vector3(position.x - s.x, 0, position.z - s.z).normalize()
+        }
       }
     }
   }
@@ -119,9 +138,10 @@ export class Sweep {
   find(target: Sweep) {
     const { robot, offset, frame, inverse, rotated } = this
     const { spec, omega, angle } = robot
-    if (!robot.weapon || robot.cooldown || omega < 0.32 * spec.max ||
-        robot.position.distanceToSquared(target.robot.position) > 16) return
-    const arc = omega * STEP
+    const rotating = spins(spec.kind)
+    if (!robot.weapon || robot.cooldown || omega < (rotating ? 0.32 : 0.55) * spec.max ||
+        robot.position.distanceToSquared(target.robot.position) > this.range) return
+    const arc = rotating ? omega * STEP : 0
     // Subdivide rotation so a chord deviates from the actual arc by < 1 cm.
     const slices = Math.max(1, Math.ceil(arc / 0.25))
     for (let j = 0; j <= slices; j++) {
@@ -131,7 +151,7 @@ export class Sweep {
       offset.lerpVectors(this.start, robot.position, t)
         .sub(rotated.lerpVectors(target.start, target.robot.position, t)).applyQuaternion(inverse)
       offset.add(rotated.set(0, spec.y, spec.z).applyQuaternion(frame))
-      frame.multiply(this.inverse.setFromAxisAngle(this.axis, angle + t * arc))
+      if (rotating) frame.multiply(this.inverse.setFromAxisAngle(this.axis, angle + t * arc))
       for (let i = 0; i < this.points.length; i++) {
         rotated.copy(this.points[i]).applyQuaternion(frame).add(offset)
         if (j > 0) {

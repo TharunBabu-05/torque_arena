@@ -26,18 +26,10 @@ dialog button:disabled { opacity: .45; cursor: default }
 #code { color: var(--gold); font-size: 26px }
 #room #link { font-size: 13px; margin-top: 10px }
 #join-form div, .invite { display: flex; align-items: center; gap: 10px }
-#drivers { margin: 16px 0 }
-#drivers div {
-  display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;
-  padding: 9px 12px; background: #bed7fb0e; border-left: 3px solid; font-weight: 700;
-}
-#drivers span { color: #bac6d5; text-transform: uppercase; font-size: 12px; letter-spacing: .05em }
-#drivers .is-ready { color: #6bf3be }
-#leave { width: 100% }
 #mixer label { display: grid; grid-template-columns: 80px 1fr 46px; gap: 8px; align-items: center; min-height: 47px }
 #mixer input { accent-color: var(--gold); width: 100%; margin: 0; cursor: pointer }
 #mixer output { text-align: right; font-variant-numeric: tabular-nums }
-#others:not(:empty), #start-count {
+#start-count {
   position: absolute; pointer-events: none; color: white; left: 50%; transform: translateX(-50%);
   background: #080d16ad; font: 700 12px 'Barlow'; white-space: pre; padding: 5px 10px; border-radius: 4px;
   top: calc(var(--top) + 72px);
@@ -59,7 +51,6 @@ dialog button:disabled { opacity: .45; cursor: default }
   nav button { height: 36px; width: 36px }
   .fight #controls { display: none }
   .health b { font-size: 14px }
-  #others:not(:empty) { top: auto; bottom: 14%; font-size: 10px }
 }
 @media (max-width: 670px) {
   .fight #scoreboard { gap: 5px; left: 10px }
@@ -80,28 +71,4 @@ dialog button:disabled { opacity: .45; cursor: default }
 @media (max-width: 370px) {
   .health span { display: none }
   .health small { white-space: normal }
-  #room .menu-inner { padding: 16px }
-  #code { font-size: 20px }
-}
-@media (max-height: 520px) {
-  #others:not(:empty) { top: 60px; bottom: auto; font-size: 10px }
-}
-@media (max-height: 680px) and (min-width: 580px) {
-  #room { width: min(630px, 95vw); max-height: 96dvh }
-  #room .menu-inner { padding: 15px 22px }
-  #room h2 { margin: 4px 0 12px; font-size: 34px }
-  #lobby:not([hidden]) { display: grid; gap: 6px 22px; grid-template-columns: 1fr 1fr }
-  #drivers { grid-column: 2; grid-row: 1 / span 5; margin: 0 }
-  #drivers div { padding: 9px 7px; font-size: 14px }
-  #room label { margin: 3px 0 }
-  #room-info { margin: 8px 0; font-size: 13px }
-  #room button { min-height: 36px }
-  #room select { padding: 8px }
-  #room #link { margin: 0; padding: 4px }
-  #code { font-size: 22px }
-}
-@media (max-height: 370px) {
-  #room .eyebrow { display: none }
-  #room .menu-inner { padding: 10px 16px }
-  #room h2 { font-size: 26px; margin: 0 0 5px }
 }

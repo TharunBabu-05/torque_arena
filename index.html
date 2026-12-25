@@ -4,16 +4,16 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
     <meta name="theme-color" content="#0c1118">
-    <meta name="description" content="Take a battle robot into Steel Box or Garden Yard. Fight solo or invite up to three friends.">
+    <meta name="description" content="Ten battle robots, six arenas and online fights for up to eight drivers. Free in your browser.">
     <meta property="og:title" content="Torque Arena">
-    <meta property="og:description" content="Pick a spinner, choose an arena and challenge up to three friends.">
+    <meta property="og:description" content="Build your robot, charge its power and take on up to seven friends.">
     <meta property="og:type" content="website">
     <meta property="og:image" content="https://tharunbabu-05.github.io/torque_arena/preview.jpg">
     <meta name="twitter:card" content="summary_large_image">
     <link rel="manifest" href="./manifest.webmanifest">
     <link rel="apple-touch-icon" href="./torque-180.png">
     <link rel="icon" href="./emblem.svg">
-    <title>Torque Arena — Steel Box</title>
+    <title>Torque Arena</title>
   </head>
   <body>
     <main id="game" class="setup">
@@ -25,10 +25,7 @@
           <svg viewBox="0 0 24 24"><path d="M12 2 22 7.5v10L12 23 2 17.5v-10ZM2 7.5l10 5.4 10-5.4M12 13v10"/></svg>
           <b id="venue-name">Steel Box</b><div class="divider"></div><span class="status">Practice</span>
         </div>
-        <div id="venues" class="setup-only" role="group" aria-label="Arena">
-          <button id="steel" aria-pressed="true" title="Metal floor with active traps">Steel Box</button>
-          <button id="garden" aria-pressed="false" title="Shallow water with reduced traction">Garden Yard</button>
-        </div>
+        <button id="venues" class="setup-only" title="Choose an arena"><span>Arena</span><b id="venue-choice">Steel Box</b><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
         <button class="setup-only" id="online"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2 20v-1a6 6 0 0114 0v1M16 5a3.5 3.5 0 010 7M18 14a6 6 0 014 6"/></svg>Multiplayer</button>
         <nav aria-label="Game actions">
           <button id="free" class="setup-only">Free drive</button>
@@ -60,30 +57,69 @@
           <div class="menu-actions"><button id="mute">Mute</button><button class="primary" id="audio-done">Done</button></div>
         </div>
       </dialog>
+      <dialog id="maps" class="gallery" aria-labelledby="maps-title">
+        <div class="menu-inner">
+          <div class="gallery-head"><h2 id="maps-title">Choose an arena</h2><button class="close">Close</button></div>
+          <div class="cards"></div>
+        </div>
+      </dialog>
+      <dialog id="robots" class="gallery" aria-labelledby="robots-title">
+        <div class="menu-inner">
+          <div class="gallery-head"><h2 id="robots-title">Choose a robot</h2><button class="close">Close</button></div>
+          <div class="cards"></div>
+        </div>
+      </dialog>
+      <dialog id="rules" aria-labelledby="rules-title">
+        <div class="menu-inner">
+          <h2 id="rules-title">Match settings</h2>
+          <div class="rule-grid" id="solo-rules"></div>
+          <button class="primary" id="rules-done">Done</button>
+        </div>
+      </dialog>
       <dialog id="room" aria-labelledby="room-title">
         <div class="menu-inner">
-          <div class="eyebrow"><span id="room-venue">Steel Box</span> &nbsp; / &nbsp; 2–4 players</div>
           <h2 id="room-title">Multiplayer</h2>
           <section id="connect">
+            <div>
+              <label for="driver-name">Driver name</label>
+              <input id="driver-name" maxlength="14" autocomplete="off" spellcheck="false">
+            </div>
             <button id="create-room" class="primary">Create room</button>
             <form id="join-form">
               <label for="room-code">Join with a room code</label>
-              <div><input id="room-code" required minlength="6" maxlength="6" pattern="[a-zA-Z2-9]{6}" autocomplete="off" placeholder="ABC234"><button id="join-room">Join</button></div>
+              <div><input id="room-code" required minlength="6" maxlength="6" pattern="[a-zA-Z2-7]{6}" autocomplete="off" spellcheck="false" placeholder="ABC234"><button id="join-room">Join</button></div>
             </form>
           </section>
           <section id="lobby" hidden>
-            <div class="invite"><strong id="code"></strong><button id="copy">Copy invite</button><button id="share-invite" title="Share invite" aria-label="Share invite" hidden><svg viewBox="0 0 24 24"><path d="M9 11 16 6M9 13l7 5"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="5" r="3"/><circle cx="18" cy="19" r="3"/></svg></button></div>
-            <input id="link" aria-label="Invite link" readonly hidden>
-            <label for="model">Your robot</label>
-            <select id="model"></select>
-            <div id="drivers"></div>
-            <button class="primary" id="ready"></button>
+            <div class="crew">
+              <div class="invite"><strong id="code"></strong><button id="copy">Copy invite</button><button id="share-invite" title="Share invite" aria-label="Share invite" hidden><svg viewBox="0 0 24 24"><path d="M9 11 16 6M9 13l7 5"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="5" r="3"/><circle cx="18" cy="19" r="3"/></svg></button></div>
+              <input id="link" aria-label="Invite link" readonly hidden>
+              <div id="drivers"></div>
+              <div id="room-log" class="log" role="log" aria-label="Room chat"></div>
+              <form id="room-chat"><input maxlength="120" autocomplete="off" placeholder="Message the room" aria-label="Message the room"><button>Send</button></form>
+            </div>
+            <div class="setup-side">
+              <div class="mine">
+                <img id="my-robot" alt="">
+                <div><b id="my-name"></b><span id="my-power"></span></div>
+                <button id="pick-robot">Change</button><button id="customize">Customize</button>
+                <div id="team-choice" role="group" aria-label="Team"><button data-team="0">Gold team</button><button data-team="1">Blue team</button></div>
+              </div>
+              <button id="room-arena"><img id="arena-image" alt=""><span><b id="room-venue"></b><small id="arena-note"></small></span></button>
+              <div class="rule-grid" id="room-rules"></div>
+            </div>
           </section>
           <p role="status" id="room-info"></p>
-          <button id="leave">Back</button>
+          <div class="menu-actions"><button id="leave">Back</button><button class="primary" id="ready" hidden></button></div>
         </div>
       </dialog>
-      <div id="others"></div>
+      <div id="tags" class="fight-only" aria-hidden="true"></div>
+      <ol id="others" class="fight-only" aria-label="Drivers"></ol>
+      <ol id="feed" class="fight-only" role="log" aria-label="Knockouts"></ol>
+      <section id="chat" class="fight-only" aria-label="Chat" hidden>
+        <div id="chat-log" class="log" role="log"></div>
+        <form id="chat-form" hidden><input maxlength="120" autocomplete="off" placeholder="Message everyone" aria-label="Message everyone"></form>
+      </section>
       <div id="start-count" hidden></div>
       <section class="setup-only" id="selection" aria-label="Choose robots">
         <div class="versus"><span>VS</span></div>
@@ -91,32 +127,38 @@
           <div class="pilot">You</div>
           <div class="choice">
             <button aria-label="Previous player robot" id="p-prev">‹</button>
-            <h2 id="p-name"></h2>
+            <button class="name" id="p-pick" title="See all robots"><h2 id="p-name"></h2></button>
             <button aria-label="Next player robot" id="p-next">›</button>
           </div>
           <p id="p-info"></p>
-          <button class="inspect" id="p-inspect" aria-label="Inspect your robot"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6M7 10h6m-3-3v6"/></svg>Inspect</button>
+          <button class="inspect" id="p-inspect"><svg viewBox="0 0 24 24"><path d="M14 4a5 5 0 0 0-5 7l-6 6 4 4 6-6a5 5 0 0 0 7-5l-3 2-3-3 2-3z"/></svg>Customize</button>
         </div>
         <div class="picker" id="red">
           <div class="pilot">CPU</div>
           <div class="choice">
             <button aria-label="Previous CPU robot" id="b-prev">‹</button>
-            <h2 id="b-name"></h2>
+            <button class="name" id="b-pick" title="See all robots"><h2 id="b-name"></h2></button>
             <button aria-label="Next CPU robot" id="b-next">›</button>
           </div>
           <p id="b-info"></p>
           <button class="inspect" id="b-inspect" aria-label="Inspect CPU robot"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6M7 10h6m-3-3v6"/></svg>Inspect</button>
         </div>
         <div class="launch">
-          <div class="duration">03:00 &nbsp; / &nbsp; 1 vs 1</div>
+          <button id="setup-rules"><span id="duration"></span><svg viewBox="0 0 24 24"><path d="M4 7h10m4 0h2M4 17h2m4 0h10"/><circle cx="16" cy="7" r="2.4"/><circle cx="8" cy="17" r="2.4"/></svg></button>
           <button id="fight"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M5 2 22 12 5 22Z"/></svg>Start fight</button>
         </div>
       </section>
       <section id="garage" aria-label="Robot inspection" hidden>
         <button id="back-lineup"><svg viewBox="0 0 24 24"><path d="M19 12H5m6-6-6 6 6 6"/></svg>Back</button>
         <div class="garage-caption">
-          <div><div id="class-name"></div><h2 id="inspect-name"></h2></div>
+          <div id="class-name"></div><h2 id="inspect-name"></h2>
+          <p id="inspect-trait"></p>
+          <p id="inspect-power"></p>
           <div id="specs"></div>
+        </div>
+        <div id="workshop">
+          <div class="gallery-head"><h3>Workshop</h3><button id="look-random">Random</button><button id="look-stock">Reset</button></div>
+          <div id="looks"></div>
         </div>
         <div class="orbit-actions">
           <span>Drag to rotate</span>
@@ -131,7 +173,7 @@
           <div class="bar"><i id="p-bar"></i></div>
           <small id="p-parts"></small>
         </div>
-        <time id="clock">03:00</time>
+        <div class="center"><time id="clock">03:00</time><span id="goal"></span></div>
         <div class="health rival">
           <div><b id="b-label"></b><span id="b-hp"></span></div>
           <div class="bar"><i id="b-bar"></i></div>
@@ -152,8 +194,10 @@
         <button class="free-only" id="reset" title="Reset robot and crates"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10a9 9 0 1 1 2.3 8M3 4v6h6"/></svg><kbd class="keyboard">R</kbd><kbd class="pad">Y</kbd>Reset</button>
         <button class="fight-only" id="weapon" title="Toggle weapon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9a8.5 8.5 0 0 1 15-3l2 3M21 4v5h-5M20 15a8.5 8.5 0 0 1-15 3l-2-3M3 20v-5h5"/><circle cx="12" cy="12" r="2"/></svg><kbd class="keyboard">E</kbd><kbd class="pad">B</kbd><span id="power"></span></button>
         <button class="fight-only" id="right" title="Deploy self-righting arm"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18h16M6 13l6-7 6 7"/></svg><kbd class="keyboard">Q</kbd><kbd class="pad">RB</kbd>Right</button>
+        <button class="fight-only" id="charge" title="Use the charged power"><i id="charge-bar"></i><kbd class="keyboard">X</kbd><kbd class="pad">LB</kbd><span id="charge-name"></span></button>
         <button id="camera" title="Change camera"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4l2-3h6l2 3h4v13H3z"/><circle cx="12" cy="13" r="4"/></svg><kbd class="keyboard">C</kbd><kbd class="pad">X</kbd>Camera</button>
       </div>
+      <div id="look-hint">Click the arena to look around with the mouse</div>
       <canvas id="radar" width="300" height="300" aria-label="Overhead arena map"></canvas>
       <div class="touch">
         <div id="stick" role="group" aria-label="Touch steering">
@@ -189,12 +233,18 @@
               </div>
             </div>
           </section>
+          <section id="view-settings" aria-label="Mouse camera">
+            <label>Mouse speed <input type="range" id="sensitivity" min="5" max="100"></label>
+            <label><input type="checkbox" id="auto-center"> Return behind the robot while driving</label>
+            <label><input type="checkbox" id="invert"> Invert up and down</label>
+            <label><input type="checkbox" id="drag-look"> Hold a button to look, instead of capturing the pointer</label>
+          </section>
           <div id="instructions">
-            <div><strong>Keyboard</strong><p>W / S for forward and reverse, A / D to turn. Arrow keys also work. Hold Space to brake.</p></div>
-            <div><strong>Gamepad</strong><p>Left stick to drive and turn, or use RT / LT for forward and reverse. A brakes, X changes view, Y resets, Start pauses.</p></div>
-            <div><strong>Touch</strong><p>Drag the stick up to accelerate, down to reverse, and sideways to steer. Hold Brake with your other thumb. Precise makes small turns easier. Quick turns harder with less movement.</p></div>
-            <div><strong>Practice fight</strong><p>The weapon spins up automatically. E or B toggles it. Q or RB deploys Buzzsaw’s arm when tipped. On touch, tap Spin or Right. Avoid flashing traps in Steel Box. Allow extra braking distance in Garden Yard’s pools.</p></div>
-            <p>Tap C to cycle cameras, R to reset free drive, F for fullscreen or Esc to pause.</p>
+            <div><strong>Mouse</strong><p>Click the arena, then move the mouse to turn the view. The wheel zooms. Left click fires a charged power, right click switches the weapon on or off. Middle click centers the view. Esc releases the pointer.</p></div>
+            <div><strong>Keyboard</strong><p>W A S D or arrow keys drive. Space brakes. X fires your power, E switches the weapon, Q flips a robot that can right itself. C changes camera, V centers it. Enter opens chat online.</p></div>
+            <div><strong>Gamepad</strong><p>Left stick or triggers drive, right stick looks. A brakes, LB fires your power, B switches the weapon, RB self-rights, X changes camera, Start pauses.</p></div>
+            <div><strong>Touch</strong><p>Left stick drives. Drag anywhere else on the arena to look around. Tap the power button when it glows.</p></div>
+            <div><strong>Powers</strong><p>Your power charges with match time and fills twice as fast by the end. Landing hits and taking them adds more.</p></div>
           </div>
           <button id="resume">Resume</button>
           <div class="menu-actions">
@@ -208,10 +258,10 @@
         <div class="menu-inner">
           <div class="eyebrow" id="reason"></div>
           <h2 id="outcome"></h2>
-          <table>
+          <div class="table"><table>
             <thead><tr id="columns"></tr></thead>
             <tbody id="scores"></tbody>
-          </table>
+          </table></div>
           <button id="watch" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11a8 8 0 1 1 2 6M4 5v6h6"/><path d="m11 9 5 3-5 3z" fill="currentColor" stroke="none"/></svg>Watch best hit</button>
           <button id="rematch">Rematch</button>
           <div class="menu-actions"><button id="choose">Change robots</button><button id="drive">Free drive</button></div>

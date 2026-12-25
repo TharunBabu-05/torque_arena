@@ -3,19 +3,23 @@ import * as T from 'three'
 import type { RigidBody } from '@dimforge/rapier3d-compat'
 import { Garden } from './garden'
 import { art, chooseQuality, localReflection, quality } from './finish'
-import { installBounce } from './probes'
+import { installBounce, keyPower, keyTint } from './probes'
 import { Lighting } from './lighting'
 import { HALF, BOX_SIZE, type Simulation } from '../simulation'
+import { clearance, layouts, spawn, type Venue } from '../venue'
+import { seatColor } from '../looks'
 import { arena } from './arena'
+import { Stage, type Mood } from './stages'
 import { shadow } from './parts'
 import { crateModel, rig } from './rig'
 import { BattleEffects, type Machine } from './battle'
-import type { Robot } from '../robot'
+import { flat, type Robot } from '../robot'
 
 export const views = ['Chase', 'High chase', 'Overhead', 'Broadcast']
 const ahead = new T.Vector3()
 const vertical = new T.Vector3(0, 1, 0)
 const clamp = T.MathUtils.clamp
+const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a))
 
 class Actor {
   readonly node: T.Object3D
@@ -24,11 +28,11 @@ class Actor {
   private readonly orientation = new T.Quaternion()
   private readonly shade: ReturnType<typeof shadow>
   private readonly height: number
-  private readonly garden: boolean
+  private readonly raised: boolean
   heading = 0
 
-  constructor(scene: T.Scene, body: RigidBody, node: T.Object3D, size: number, height: number, garden:boolean) {
-    this.garden = garden
+  constructor(scene: T.Scene, body: RigidBody, node: T.Object3D, size: number, height: number, raised: boolean) {
+    this.raised = raised
     this.body = body
     this.node = node
     node.traverse(part=>part.layers.enable(1))
@@ -57,7 +61,8 @@ class Actor {
     this.body.translation(node.position)
     // Rapier writes plain x/y/z/w components. Slerp from the last physics tick.
     node.quaternion.copy(this.body.rotation()).slerp(this.orientation, 1 - alpha)
-    node.position.lerp(this.from, 1 - alpha)
+    // A respawn or a network correction is a cut, not a very fast slide.
+    if (node.position.distanceToSquared(this.from) < 4) node.position.lerp(this.from, 1 - alpha)
     this.updateShadow()
   }
 
@@ -65,8 +70,8 @@ class Actor {
     const { node, shade } = this
     ahead.set(0, 0, -1).applyQuaternion(node.quaternion)
     this.heading = Math.atan2(-ahead.x, -ahead.z)
-    shade.position.set(node.position.x, this.garden ? .043 : .008, node.position.z)
-    if(this.garden) shade.renderOrder = 2
+    shade.position.set(node.position.x, this.raised ? .043 : .02, node.position.z)
+    if(this.raised) shade.renderOrder = 2
     shade.quaternion.setFromAxisAngle(vertical, this.heading)
     shade.rotateX(-Math.PI / 2)
     shade.material.opacity = clamp(0.87 - (node.position.y - this.height) * 1.4, 0, 0.87)
@@ -79,9 +84,12 @@ export class View {
   private readonly scene = new T.Scene()
   private readonly steel = new T.Scene()
   private garden?: Garden
+  private readonly stages = new Map<Venue, Stage>()
+  private stage?: Stage
+  private mood!: Mood
   private bounce?: T.Object3D
-  private outdoor = false
-  readonly camera = new T.PerspectiveCamera(52, 1, 0.035, 68)
+  private current?: Venue
+  readonly camera = new T.PerspectiveCamera(52, 1, 0.035, 90)
   private localIndex = 0
   rival = 1
   private readonly models = new Map<string, Machine>()
@@ -91,10 +99,16 @@ export class View {
   readonly actors: Actor[] = []
   preview = false
   readonly inspection = { slot: -1, yaw: 0, pitch: 0, zoom: 1 }
+  // Mouse, touch and right-stick look, relative to the robot's heading.
+  readonly orbit = { yaw: 0, pitch: 0, zoom: 1, idle: 9 }
+  autoCenter = true
+  // Seat followed by the camera. Knocked-out drivers can switch it.
+  watching = 0
   private yaw = 0
   private arm = 3.4
   private clearance = 0
   private readonly target = new T.Vector3()
+  private readonly point = new T.Vector3()
   private renderScale = 1
   private renderTime = 0
   private frames = 0
@@ -107,7 +121,7 @@ export class View {
   mode = 0
 
   constructor(canvas: HTMLCanvasElement, simulation: Simulation) {
-    const renderer = this.renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: false })
+    const renderer = this.renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance' })
     chooseQuality(renderer)
     this.effects = new BattleEffects(this.scene)
     this.lighting = new Lighting(renderer, this.scene, this.camera)
@@ -118,47 +132,74 @@ export class View {
 
   async bake() {
     this.bounce = await installBounce(this.scene)
-    this.bounce.visible = !this.outdoor
+    this.bounce.visible = this.current === 'Steel Box'
   }
 
-  private setArena(sim: Simulation) {
-    const garden = sim.venue === 'Garden Yard'
-    if (garden !== this.outdoor) localReflection.value = null
-    this.outdoor = garden
+  get animated() { return this.current !== 'Steel Box' }
+
+  private setArena(venue: Venue) {
+    if (venue === this.current) return
+    localReflection.value = null
+    this.current = venue
+    const garden = venue === 'Garden Yard', steel = venue === 'Steel Box'
     if (garden && !this.garden) {
       this.garden = new Garden()
       this.scene.add(this.garden.root)
     }
-    if (!garden && !this.steel.children.length) arena(this.steel)
-    this.steel.visible = !garden
-    this.effects.fixtures.lamps.visible = !garden
-    if (this.bounce) this.bounce.visible = !garden
+    if (steel && !this.steel.children.length) arena(this.steel)
+    if (!garden && !steel && !this.stages.has(venue)) {
+      const stage = new Stage(venue)
+      this.stages.set(venue, stage)
+      this.scene.add(stage.root)
+    }
+    this.stage = this.stages.get(venue)
+    this.stages.forEach(stage => { stage.root.visible = stage === this.stage })
+    this.steel.visible = steel
+    if (this.bounce) this.bounce.visible = steel
     if (this.garden) this.garden.root.visible = garden
+    this.effects.venue(venue)
+    const standard = { key: [keyTint, keyPower] as [number, number], rim: [0xa0d7ff, 1.7] as [number, number],
+      fill: [0xc6dfff, 0x643821, .46] as [number, number, number] }
+    const mood = this.mood = this.stage?.mood ?? (garden
+      ? { ...standard, sky: art.outside, skyPower: 1.52, blur: .025, fog: [0xd6e6ca, .013], environment: .62, haze: 0xffe9b8, canopy: true }
+      : { ...standard, sky: this.steel.background as T.Color, fog: [0x0b1928, .016], environment: .48, haze: 0xacd2ff, gloss: true })
     this.scene.environment = garden ? art.outside : art.environment
-    this.scene.environmentIntensity = garden ? .62 : .48
-    this.scene.background = garden ? art.outside : this.steel.background
-    this.scene.backgroundBlurriness = garden ? .025 : 0
-    this.scene.backgroundIntensity = garden ? 1.52 : 1
-    this.scene.fog = garden ? new T.FogExp2(0xd6e6ca,.019) : this.steel.fog
+    this.scene.environmentIntensity = mood.environment
+    this.scene.background = mood.sky
+    this.scene.backgroundBlurriness = mood.blur ?? 0
+    this.scene.backgroundIntensity = mood.skyPower ?? 1
+    this.scene.fog = new T.FogExp2(...mood.fog)
+    this.lighting.mood(mood)
   }
 
   load(sim: Simulation) {
-    this.setArena(sim)
-    this.localIndex = sim.localIndex
+    this.setArena(sim.venue)
+    this.localIndex = this.watching = sim.localIndex
     this.rival = sim.localIndex === 0 ? 1 : 0
     this.effects.clear()
     this.actors.forEach(actor => actor.remove())
     this.actors.length = 0
     const robots = sim.combat?.robots ?? [sim.player]
+    const raised = sim.venue !== 'Steel Box'
+    const used = new Set<string>()
     this.machines = robots.map((robot, i) => {
-      const id = sim.combat ? robot.model + i : 'drive'
-      if (!this.models.has(id)) this.models.set(id, rig(sim.combat ? robot.model : undefined, i))
+      const color = seatColor(i, robot.team)
+      const id = [i, robot.model, color, ...Object.values(robot.look)].join('/')
+      used.add(id)
+      if (!this.models.has(id)) this.models.set(id, rig(robot.model, robot.look, color))
       const model = this.models.get(id)!
       model.body.visible = true
-      this.actors.push(new Actor(this.scene, robot.body, model.body, 1.35, 0.215, this.outdoor))
+      this.actors.push(new Actor(this.scene, robot.body, model.body, 1.35, 0.215, raised))
       return model
     })
-    this.actors.push(...sim.crates.map(b => new Actor(this.scene, b, this.crate.clone(), BOX_SIZE, BOX_SIZE / 2, this.outdoor)))
+    // Keep some recent builds so that picking a robot stays instant.
+    for (const [id, model] of this.models) {
+      if (this.models.size <= 14) break
+      if (used.has(id)) continue
+      model.dispose()
+      this.models.delete(id)
+    }
+    this.actors.push(...sim.crates.map(b => new Actor(this.scene, b, this.crate.clone(), BOX_SIZE, BOX_SIZE / 2, raised)))
     this.lighting.register(this.scene)
     this.reset(sim)
   }
@@ -169,7 +210,7 @@ export class View {
     this.frames++
     if (this.renderTime<1.4 || this.frames<12) return
     const avg = this.renderTime/this.frames
-    const next=clamp(this.renderScale+(avg>.021 ? -.1 : avg<.0175 ? .04 : 0),.62,1)
+    const next=clamp(this.renderScale+(avg>.021 ? -.1 : avg<.0175 ? .04 : 0),.55,1)
     if (Math.abs(this.renderScale-next)>.01) {
       this.renderScale = next
       this.resize()
@@ -207,44 +248,93 @@ export class View {
     this.renderTime = this.frames = 0
     this.garden?.reset()
     this.save(sim)
-    this.yaw = [0, Math.PI, -Math.PI / 2, Math.PI / 2][this.localIndex]
+    this.watching = this.localIndex
+    this.yaw = spawn(this.localIndex, this.machines.length).yaw
+    this.recenter()
     this.arm = 3.4
     this.clearance = this.shake = this.lastHit = this.hold = 0
   }
 
+  // Turn the view by an angle in radians. Positive x looks to the right.
+  look(x: number, y: number) {
+    this.orbit.yaw = wrap(this.orbit.yaw - x)
+    this.orbit.pitch = clamp(this.orbit.pitch + y, -.5, 1.02)
+    this.orbit.idle = 0
+  }
+  zoom(factor: number) { this.orbit.zoom = clamp(this.orbit.zoom * factor, .55, 2.4) }
+  recenter() { Object.assign(this.orbit, { yaw: 0, pitch: 0, zoom: 1, idle: 9 }) }
+
+  // Follow the next robot still in the fight.
+  spectate(sim: Simulation, step = 1) {
+    const robots = sim.combat?.robots
+    if (!robots) return
+    for (let n = 1; n <= robots.length; n++) {
+      const i = (this.watching + n * step + robots.length * n) % robots.length
+      if (robots[i].out) continue
+      this.watching = i
+      return
+    }
+  }
+
+  // The camera boom stops short of the walls and the cover inside the arena.
+  private reach(pos: T.Vector3, dx: number, dz: number, wanted: number) {
+    const boundary = (p: number, axis: number) => Math.abs(axis) < 0.0001
+      ? Infinity : (HALF - 0.33 - Math.sign(axis) * p) / Math.abs(axis)
+    const wall = Math.max(0.25, Math.min(boundary(pos.x, dx), boundary(pos.z, dz)))
+    let limit = Math.min(wall, wanted)
+    const solids = this.current ? layouts[this.current].solids : []
+    for (const s of solids) {
+      if (Math.hypot(s.x - pos.x, s.z - pos.z) > limit + s.w + s.d) continue
+      for (let d = .8; d < limit; d += .2) {
+        if (clearance(s, pos.x + dx * d, pos.z + dz * d) < .28) { limit = Math.max(.7, d - .1); break }
+      }
+    }
+    return limit
+  }
+
   private follow(dt: number, speed: number) {
-    const camera = this.camera
+    const { camera, orbit } = this
     const aspect = camera.aspect
-    const { node, heading } = this.actors[this.localIndex]
+    const { node, heading } = this.actors[this.watching]
     const pos = node.position
-    const turn = heading - this.yaw
-    this.yaw += Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-10 * dt))
+    this.yaw += wrap(heading - this.yaw) * (1 - Math.exp(-10 * dt))
+    orbit.idle += dt
+    // Drift back behind the robot once the mouse rests and the robot moves.
+    if (this.autoCenter && orbit.idle > 1.6 && speed > .8) {
+      const ease = 1 - Math.exp(-2.6 * dt)
+      orbit.yaw -= orbit.yaw * ease
+      orbit.pitch -= orbit.pitch * ease
+    }
+    const angle = this.yaw + orbit.yaw
 
     if (this.mode === 3) {
       camera.fov = 44 + clamp((1-aspect)*53,0,33)
-      camera.position.set(7.8,6.5,5.9)
+      const a = .92 + orbit.yaw, r = 15.2 / clamp(orbit.zoom, .8, 2)
+      camera.position.set(clamp(Math.sin(a) * r, -13.3, 13.3), 8.2 * (1 + orbit.pitch * .6), clamp(Math.cos(a) * r, -13.3, 13.3))
       this.target.copy(pos)
       if(this.machines.length>1) this.target.lerp(this.actors[this.rival].node.position,.31)
       camera.lookAt(this.target)
     } else if (this.mode === 2) {
       camera.fov = 52
-      camera.position.set(0, (innerHeight < 500 ? 26 : 23.4) / Math.min(aspect, 1), 0)
-      camera.far = Math.max(68, camera.position.y + 10)
-      camera.rotation.set(-Math.PI / 2, 0, 0)
+      const height = 33.5 / Math.min(aspect, 1) / Math.max(orbit.zoom, .9)
+      const near = clamp((orbit.zoom - 1) * 1.4, 0, 1)
+      camera.position.set(pos.x * near, height, pos.z * near)
+      camera.rotation.set(-Math.PI / 2, orbit.yaw, 0, 'YXZ')
     } else {
       // Shorten the camera boom at the perimeter, trading distance for height.
       const high = this.mode === 1
-      const dx = Math.sin(this.yaw)
-      const dz = Math.cos(this.yaw)
-      const distance = high ? 4.8 : 3.4
-      const boundary = (p: number, axis: number) => Math.abs(axis) < 0.0001
-        ? Infinity : (HALF - 0.33 - Math.sign(axis) * p) / Math.abs(axis)
-      const limit = Math.max(0.25, Math.min(boundary(pos.x, dx), boundary(pos.z, dz)))
+      const base = high ? .75 : .432
+      const elevation = clamp(base + orbit.pitch, .1, 1.46)
+      const radius = (high ? 6.58 : 3.75) / orbit.zoom
+      const dx = Math.sin(angle)
+      const dz = Math.cos(angle)
+      const distance = Math.max(.35, radius * Math.cos(elevation))
+      const limit = this.reach(pos, dx, dz, distance)
       this.arm = Math.min(limit, T.MathUtils.damp(this.arm, Math.min(distance, limit), 10, dt))
       // Look over crates behind the robot as it reverses or pivots.
       let obstruction = 0
       for (let i = 0; i < this.actors.length; i++) {
-        if (i === this.localIndex || !this.actors[i].node.visible) continue
+        if (i === this.watching || !this.actors[i].node.visible) continue
         const crate = this.actors[i].node.position
         const x = crate.x - pos.x
         const z = crate.z - pos.z
@@ -255,12 +345,15 @@ export class View {
         obstruction = Math.max(obstruction, proximity)
       }
       this.clearance = T.MathUtils.damp(this.clearance, obstruction, 9, dt)
-      const lift = high ? 4.5 + (distance - this.arm) * 0.4
-        : 1.57 + (distance - this.arm) * 0.69 + this.clearance * 2.4
-      camera.position.set(pos.x + dx * this.arm, pos.y + lift, pos.z + dz * this.arm)
-      camera.fov = (high ? 56 : 52) + Math.min(speed * 0.42, 5) + clamp((1.1 - aspect) * 38, 0, 32)
-      const pitch = Math.atan2(lift, this.arm) - (high ? 0.115 : 0.178) * this.arm / distance
-      camera.rotation.set(-pitch, this.yaw, 0, 'YXZ')
+      const shortfall = Math.max(0, distance - this.arm)
+      const tight = shortfall / distance
+      const lift = radius * Math.sin(elevation) + shortfall * (high ? .22 : .3) + this.clearance * 2.4 * (high ? 0 : 1)
+      camera.position.set(pos.x + dx * this.arm, Math.max(.16, pos.y + lift), pos.z + dz * this.arm)
+      camera.fov = (high ? 56 : 52) + Math.min(speed * 0.42, 5) + clamp((1.1 - aspect) * 38, 0, 32) + tight * 11
+      // Aim above the robot when it is seen from behind, and at it from above.
+      // Against a wall the robot drops lower in the frame to keep the arena in view.
+      const lead = T.MathUtils.lerp(high ? 0.115 : 0.178, .5, tight) * Math.max(0, Math.cos(elevation * 1.05))
+      camera.rotation.set(-Math.atan2(camera.position.y - pos.y, this.arm) + lead, angle, 0, 'YXZ')
     }
     camera.updateProjectionMatrix()
   }
@@ -276,9 +369,13 @@ export class View {
       plate.rotation.z = dent * (n ? -1 : 1) * 0.31
       plate.scale.y = 1 - dent * 0.44
     })
-    const angle = this.preview ? 0.2 : T.MathUtils.lerp(this.previousAngles[index], robot.angle, alpha)
-    if (robot.model === 'Sweeper') rotor.rotation.y = angle
-    else rotor.rotation.x = angle
+    const { kind } = robot.spec
+    const resting = kind === 'flipper' ? .16 : kind === 'hammer' ? 1.05 : kind === 'claw' ? .62 : kind === 'flame' || kind === 'ram' ? 0 : .2
+    const angle = this.preview ? resting : T.MathUtils.lerp(this.previousAngles[index], robot.angle, alpha)
+    if (robot.weapon) {
+      if (flat(kind)) rotor.rotation.y = angle
+      else rotor.rotation.x = angle
+    }
     arm.rotation.x = -2.6 * Math.sin(Math.PI * Math.min(1, (150 - robot.armTime) / 55))
   }
 
@@ -294,9 +391,11 @@ export class View {
         actor.node.rotation.set(0,yaw,0)
         actor.updateShadow()
       })
-      const distance = Math.max(3.64, 3.64/aspect)/zoom
+      const distance = Math.max(3.9, 3.64/aspect)/zoom
       this.camera.fov = 42
-      this.camera.position.set(0,.16+Math.sin(pitch)*distance,Math.cos(pitch)*distance)
+      // Leave room for the workshop panel on a wide screen.
+      const side = aspect > 1.2 ? distance * .03 : 0
+      this.camera.position.set(side,.16+Math.sin(pitch)*distance,Math.cos(pitch)*distance)
       this.camera.rotation.set(-pitch,0,0,'YXZ')
       this.camera.updateProjectionMatrix()
       return
@@ -310,6 +409,8 @@ export class View {
     this.camera.updateProjectionMatrix()
     this.actors.forEach(({ node }, i) => {
       const side = i === 0 ? -1 : 1
+      node.visible = i < 2
+      this.actors[i].shadowVisible(i < 2)
       node.position.set(side * (narrow ? 1.49 : 1.73), 0.215, 0)
       node.rotation.set(0, side * 2.21, 0)
       this.actors[i].updateShadow()
@@ -317,13 +418,25 @@ export class View {
   }
 
   rivalBearing() {
-    if (this.mode >= 2) return null
+    if (this.mode >= 2 || !this.actors[this.rival]?.node.visible) return null
     const target = this.actors[this.rival].node.position
     this.target.copy(target).project(this.camera)
     if (this.target.z < 1 && Math.abs(this.target.x) < 0.93 && Math.abs(this.target.y) < 0.87) return null
-    this.target.subVectors(target, this.actors[this.localIndex].node.position)
-    const angle = Math.atan2(this.target.x, -this.target.z) + this.yaw
-    return Math.atan2(Math.sin(angle), Math.cos(angle))
+    this.target.subVectors(target, this.actors[this.watching].node.position)
+    return wrap(Math.atan2(this.target.x, -this.target.z) + this.yaw + this.orbit.yaw)
+  }
+
+  // Screen position for the label above a robot, or null when it is hidden.
+  tag(i: number) {
+    const { node } = this.actors[i]
+    if (!node.visible) return null
+    const { point, camera } = this
+    point.copy(node.position)
+    const distance = camera.position.distanceTo(point)
+    point.y += this.mode === 2 ? 0 : .95
+    point.project(camera)
+    if (point.z >= 1 || Math.abs(point.x) > 1.02 || Math.abs(point.y) > 1.02) return null
+    return { x: (point.x * .5 + .5) * innerWidth, y: (.5 - point.y * .5) * innerHeight, distance }
   }
 
   private broadcast(replay: Playback) {
@@ -342,11 +455,16 @@ export class View {
     }
     const angle = .78+progress*1.16
     const distance = (3.9+Math.min(2,nearest*.21))/Math.min(1,camera.aspect+.15)
+    const edge = HALF - .5
     camera.position.set(
-      clamp(target.x+Math.sin(angle)*distance,-8.5,8.5),
+      clamp(target.x+Math.sin(angle)*distance,-edge,edge),
       target.y+1.55+progress*.84,
-      clamp(target.z+Math.cos(angle)*distance,-8.5,8.5))
+      clamp(target.z+Math.cos(angle)*distance,-edge,edge))
     if (camera.position.distanceTo(target)<distance*.81) camera.position.y+=distance*.57
+    // Rise above cover that would block the shot.
+    for (const s of this.current ? layouts[this.current].solids : []) {
+      if (clearance(s, camera.position.x, camera.position.z) < .5) camera.position.y = Math.max(camera.position.y, s.h + 1.2)
+    }
     camera.fov = 45
     camera.lookAt(target)
     camera.updateProjectionMatrix()
@@ -358,45 +476,56 @@ export class View {
       this.hold-=dt
       return
     }
-    this.effects.fixtures.root.visible = !!sim.combat && !this.preview && !this.outdoor
+    this.effects.fixtures.visible = !!sim.combat && !this.preview
     for (const actor of this.actors) actor.draw(alpha)
     const robots = sim.combat?.robots ?? [sim.player]
+    // A driver waiting to return keeps the view of the spot where it ended.
+    if (robots[this.watching]?.out && !replay && !(this.watching === sim.localIndex && sim.player.respawn)) this.spectate(sim)
+    if (this.watching !== sim.localIndex && !sim.player.out) {
+      this.watching = sim.localIndex
+      this.recenter()
+    }
+    const eye = robots[this.watching] ?? sim.player
     let closest = Infinity
     robots.forEach((robot, i) => {
       const actor = this.actors[i]
       actor.node.visible = !robot.out
       actor.shadowVisible(actor.node.visible)
-      const distance = robot.position.distanceToSquared(sim.player.position)
-      if (i !== sim.localIndex && !robot.out && distance < closest) {
+      const distance = robot.position.distanceToSquared(eye.position)
+      if (i !== this.watching && !robot.out && distance < closest && !sim.combat?.allied(eye, robot)) {
         closest = distance
         this.rival = i
       }
       this.machine(robot, i, alpha)
     })
-    if (sim.player.out) this.mode = 2
     if (this.preview) {
       this.lineup()
     } else {
       if (replay) this.broadcast(replay)
-      else this.follow(dt, sim.speed)
-      if (!this.reduceMotion && sim.combat && this.mode !== 2) {
+      else this.follow(dt, eye.speed)
+      if (sim.combat) {
         const match = sim.combat
         while(this.lastHit < match.impacts.length) {
           const hit = match.impacts[this.lastHit++]
           if (hit.kind !== 'metal' || match.tick-hit.tick>12) continue
-          const force = Math.min(1,hit.amount/40)
+          // Only a hit on or next to this driver moves the camera.
+          const near = replay ? 1 : clamp(1.4 - hit.target.position.distanceTo(eye.position) / 5, 0, 1)
+          const force = Math.min(1,hit.amount/40) * near
           this.shake = Math.max(this.shake,force*.074)
-          if (!replay && force>.55) this.hold=.041
+          if (!replay && force>.55 && !this.reduceMotion) this.hold=.041
         }
         this.shake *= Math.exp(-10*dt)
-        this.camera.translateY(this.shake*Math.cos(match.tick*2.15))
-        this.camera.rotateZ(this.shake*.42*Math.sin(match.tick*1.55))
+        if (!this.reduceMotion && this.mode !== 2) {
+          this.camera.translateY(this.shake*Math.cos(match.tick*2.15))
+          this.camera.rotateZ(this.shake*.42*Math.sin(match.tick*1.55))
+        }
+        this.effects.draw(this.scene, match, this.machines, alpha, this.camera.position)
       }
-      if (sim.combat) this.effects.draw(this.scene, sim.combat, this.machines, alpha)
     }
-    if (this.outdoor) this.garden!.draw(robots, dt)
+    if (this.current === 'Garden Yard') this.garden!.draw(robots, dt)
+    this.stage?.draw(dt)
     const focus = replay ? this.camera.position.distanceTo(this.target) : 0
-    this.lighting.draw(this.renderer,this.scene,this.camera,this.effects.heat,this.outdoor,focus,
+    this.lighting.draw(this.renderer,this.scene,this.camera,this.effects.heat,this.mood,focus,
       !this.preview && !this.reduceMotion && dt>0)
   }
 }
