@@ -14,10 +14,10 @@
     <link rel="apple-touch-icon" href="./torque-180.png">
     <link rel="icon" href="./assets/emblem-DnR_tY9Y.svg">
     <title>Torque Arena</title>
-    <script type="module" crossorigin src="./assets/index-BpKTS-I3.js"></script>
+    <script type="module" crossorigin src="./assets/index-CchfU75K.js"></script>
     <link rel="modulepreload" crossorigin href="./assets/physics-MvAxsVN8.js">
     <link rel="modulepreload" crossorigin href="./assets/graphics-izlYfMUo.js">
-    <link rel="stylesheet" crossorigin href="./assets/index-DPGtbFv8.css">
+    <link rel="stylesheet" crossorigin href="./assets/index-Cjp5EdhD.css">
   </head>
   <body>
     <main id="game" class="setup">
@@ -25,6 +25,10 @@
       <div class="shade"></div>
       <header>
         <h1><img src="data:image/svg+xml,%3csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='-14%200%2078%2050'%20fill='%23ffb800'%3e%3cpath%20d='M11%200H64L57%2012H4ZM2%2017H23L15%2031H8L0%2045H-14ZM29%2017H53L46%2029H36L24%2050H10Z'/%3e%3c/svg%3e" alt=""><span>TORQUE<span>ARENA</span></span></h1>
+        <button id="driver-card" class="setup-only" title="Player profile" aria-label="Player profile">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="7.5" r="4"/><path d="M4 21v-2a8 6 0 0 1 16 0v2Z"/></svg>
+          <span>Profile</span><b id="card-wins"></b>
+        </button>
         <div class="location">
           <svg viewBox="0 0 24 24"><path d="M12 2 22 7.5v10L12 23 2 17.5v-10ZM2 7.5l10 5.4 10-5.4M12 13v10"/></svg>
           <b id="venue-name">Steel Box</b><div class="divider"></div><span class="status">Practice</span>
@@ -41,6 +45,50 @@
           <button id="pause" title="Pause (Esc)" aria-label="Pause"><svg viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></button>
         </nav>
       </header>
+      <dialog id="account" aria-labelledby="account-title">
+        <div class="profile-head">
+          <div class="eyebrow">Driver profile</div>
+          <h2 id="account-title"></h2>
+          <button id="account-close" aria-label="Close profile">×</button>
+          <div id="storage" role="status"></div>
+        </div>
+        <div class="profile-tabs">
+          <button id="career-tab">Career</button><button id="garage-tab">My bots</button><button id="account-tab">Sign in</button>
+        </div>
+        <div id="career-pane">
+          <div id="career-numbers"></div>
+          <div id="categories"></div>
+          <h3>Recent matches</h3>
+          <div id="fight-list"></div>
+          <p>Two or more human drivers count as Friends. Only finished matches count.</p>
+        </div>
+        <div id="garage-pane" hidden>
+          <p>Pick a bot to equip it and edit its design. Each robot keeps its own paint, number and tuning.</p>
+          <button id="copy-designs" hidden>Copy guest designs to empty slots</button>
+          <div id="saved-bots"></div>
+        </div>
+        <div id="account-pane" hidden>
+          <form id="driver-form">
+            <label>Driver name<input id="profile-name" autocomplete="nickname" maxlength="14" required></label>
+            <button>Save name</button>
+          </form>
+          <div id="signed-in" hidden>
+            <p id="account-email"></p>
+            <div class="profile-row"><button id="sync">Sync now</button><button id="sign-out">Sign out</button></div>
+          </div>
+          <p id="guest-only" hidden>Guest saves stay in this browser. <a href="https://torque-arena.amplify.app/">Play on AWS to use a cloud account</a>.</p>
+          <form id="cloud-form" hidden>
+            <p id="cloud-intro"></p>
+            <label>Email<input id="account-mail" type="email" autocomplete="email" required></label>
+            <label>Password<input id="account-pass" type="password" autocomplete="current-password" required minlength="8" maxlength="128" placeholder="At least 8 characters"></label>
+            <div class="profile-row"><button id="confirm-account">Sign in</button>
+              <button type="button" id="switch-form">Create account</button></div>
+            <div class="profile-row"><button type="button" id="forgot">Forgot password?</button>
+              <button type="button" id="resend">Resend verification</button></div>
+          </form>
+          <div id="account-message" role="status"></div>
+        </div>
+      </dialog>
       <dialog id="quality" aria-label="Graphics settings">
         <div class="menu-inner">
           <div class="eyebrow">Torque Arena</div><h2>Graphics</h2>
@@ -289,6 +337,6 @@
         <img src="data:image/svg+xml,%3csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='-14%200%2078%2050'%20fill='%23ffb800'%3e%3cpath%20d='M11%200H64L57%2012H4ZM2%2017H23L15%2031H8L0%2045H-14ZM29%2017H53L46%2029H36L24%2050H10Z'/%3e%3c/svg%3e" alt=""><span id="loading-status">Loading Torque Arena</span>
         <button id="retry" hidden>Try again</button>
       </div>
-    </main>
+    </main>
   </body>
 </html>
