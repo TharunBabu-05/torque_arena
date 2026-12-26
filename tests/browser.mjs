@@ -9,7 +9,7 @@ try {
   await mkdir('.validation', { recursive: true })
   browser = await chromium.launch({
     channel: process.env.BROWSER_CHANNEL || 'chrome', headless: true,
-    args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader'],
+    args: ['--enable-unsafe-swiftshader', '--use-angle=' + (process.env.ANGLE || 'swiftshader'), '--ignore-gpu-blocklist'],
   })
   const page = await browser.newPage({ viewport: { width: 1000, height: 625 }, hasTouch: true })
   await page.emulateMedia({ reducedMotion: 'reduce' })
@@ -27,7 +27,7 @@ try {
     const start = AudioBufferSourceNode.prototype.start
     window.scoreOffsets = []
     AudioBufferSourceNode.prototype.start = function (...args) {
-      if (Math.abs(this.buffer?.duration - 180) < 0.1 && !this.loop) window.scoreOffsets.push(args[1])
+      if (Math.abs(this.buffer?.duration - 180) < 0.1) window.scoreOffsets.push(args[1])
       return start.apply(this, args)
     }
     window.decoded = 0
@@ -86,7 +86,7 @@ try {
     document.querySelector('#fight').click()
     document.querySelector('#weapon').click()
   })
-  await page.waitForFunction(() => document.querySelector('#power').textContent === 'Spin off')
+  await page.waitForFunction(() => document.querySelector('#power').textContent === 'Weapon off')
   await page.waitForFunction(() => window.scoreOffsets.length === 1)
   await page.waitForFunction(() => document.querySelector('#clock').textContent !== '03:00')
   await key.press('Escape')
@@ -102,7 +102,7 @@ try {
   await page.waitForSelector('#count:not(:empty)', { timeout: 60000 })
   await page.waitForSelector('#result[open]', { timeout: 90000 })
   assert.match(await page.textContent('#reason'), /Knockout/)
-  assert.equal(await page.locator('#scores tr').count(), 5)
+  assert.equal(await page.locator('#scores tr').count(), 2)
   const scores = await page.textContent('#scores')
   await click('#watch')
   await page.waitForFunction(() => document.querySelector('#timeline').style.transform.startsWith('scaleX(0.'))
@@ -114,9 +114,9 @@ try {
   console.log('Slow-motion replay, skip and preserved scorecard passed')
   await click('#rematch')
   await page.waitForFunction(() => document.querySelector('#p-hp').textContent === '100%')
-  await page.waitForFunction(() => document.querySelector('#power').textContent.includes('%'))
+  await page.waitForFunction(() => document.querySelector('#power').textContent === 'Weapon on')
   await key.press('e')
-  await page.waitForFunction(() => document.querySelector('#power').textContent === 'Spin off')
+  await page.waitForFunction(() => document.querySelector('#power').textContent === 'Weapon off')
   await key.press('Escape')
   await click('#change')
   await click('#free')
@@ -194,7 +194,7 @@ try {
   await page.tap('#p-next')
   await page.tap('#fight')
   await page.tap('#weapon')
-  await page.waitForFunction(() => document.querySelector('#power').textContent === 'Spin off')
+  await page.waitForFunction(() => document.querySelector('#power').textContent === 'Weapon off')
   await page.tap('#pause')
   await page.tap('#change')
   assert.equal(await page.textContent('#p-name'), 'Buzzsaw')

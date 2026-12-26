@@ -1,12 +1,21 @@
+// Eight real browsers in one room, connected through a local PeerJS broker.
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import { PeerServer } from 'peer'
 import { chromium } from 'playwright-core'
 import { build, preview } from 'vite'
+import { decode } from '../src/net/codec.ts'
 
 const errors = []
 const pages = []
 let browser, web
+const began = Date.now()
+const log = text => console.log(((Date.now() - began) / 1000).toFixed(1).padStart(5) + ' s ', text)
+const text = (page, selector) => page.textContent(selector)
+const has = (page, selector, value) => page.waitForFunction(
+  ([s, v]) => document.querySelector(s)?.textContent.includes(v), [selector, value])
+const seats = (page, count) => page.waitForFunction(n => document.querySelectorAll('#drivers .seat:not(.empty)').length === n, count)
+
 try {
   await mkdir('.validation', { recursive: true })
   const signal = await new Promise(resolve => PeerServer({ host: '127.0.0.1', port: 0 }, resolve))
@@ -17,101 +26,241 @@ try {
   const url = 'http://127.0.0.1:' + web.httpServer.address().port
   browser = await chromium.launch({
     channel: process.env.BROWSER_CHANNEL || 'chrome', headless: true,
-    args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader', '--disable-background-timer-throttling',
-      '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows'],
+    args: ['--enable-unsafe-swiftshader', '--use-angle=' + (process.env.ANGLE || 'swiftshader'), '--ignore-gpu-blocklist',
+      '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows'],
   })
-  async function player(address = url) {
-    const p = await browser.newPage({ viewport: { width: 720, height: 460 }, deviceScaleFactor: 0.55 })
-    // Observe the host's outgoing state without exposing a debug API in the game.
-    if (!pages.length) await p.addInitScript(() => {
-      const send = RTCDataChannel.prototype.send
-      const decoder = new TextDecoder()
-      RTCDataChannel.prototype.send = function (data) {
-        const packet = JSON.parse(typeof data === 'string' ? data : decoder.decode(data))
-        if (packet.kind === 'frame' && packet.ack > 0 && packet.frame.bots[1].pose[2] < -5.6) {
-          window.guestReversed = true
-        }
-        return send.call(this, data)
+
+  async function player(name, model, address = url) {
+    // Every driver gets separate storage, as on a separate computer.
+    const context = await browser.newContext({ viewport: { width: 1000, height: 620 }, deviceScaleFactor: 0.4 })
+    const p = await context.newPage()
+    await p.addInitScript(([name, model]) => {
+      if (!localStorage.getItem('torque-profile')) localStorage.setItem('torque-profile', JSON.stringify({ name, model }))
+      localStorage.setItem('torque-quality', '0')
+      // Observe the wire without exposing a debug API in the game.
+      const create = RTCPeerConnection.prototype.createDataChannel
+      RTCPeerConnection.prototype.createDataChannel = function (...args) {
+        const channel = window.channel = create.apply(this, args)
+        channel.addEventListener('message', e => { if (typeof e.data !== 'string') window.frame = e.data })
+        return channel
       }
-    })
+    }, [name, model])
+    p.label = name
     pages.push(p)
-    p.on('pageerror', e => { console.error(e); errors.push(String(e)) })
-    p.on('console', e => { if (e.type() === 'error') errors.push(e.text()) })
-    p.setDefaultTimeout(45000)
+    p.on('pageerror', e => { console.error(name, e); errors.push(name + ' ' + e) })
+    p.on('console', e => { if (e.type() === 'error') errors.push(name + ' ' + e.text()) })
+    p.setDefaultTimeout(25000)
     await p.goto(address)
     await p.waitForSelector('#loading', { state: 'detached' })
     return p
   }
-  const host = await player()
-  const venue = process.env.VENUE || 'Garden Yard'
-  if (venue === 'Garden Yard') await host.click('#garden')
+  const frame = async page => {
+    const bytes = await page.evaluate(() => window.frame && [...new Uint8Array(window.frame)])
+    return bytes && decode(new Uint8Array(bytes).buffer).frame
+  }
+  async function until(page, check, what, limit = 30000) {
+    for (const end = Date.now() + limit; Date.now() < end;) {
+      const state = await frame(page)
+      if (state && check(state)) return state
+      await page.waitForTimeout(60)
+    }
+    assert.fail('Timed out: ' + what)
+  }
+  async function join(page, code) {
+    if (!await page.isVisible('#room')) await page.click('#online')
+    await page.fill('#room-code', code)
+    await page.click('#join-room')
+    await page.waitForSelector('#lobby:visible')
+  }
+  const rule = (page, key, label) => page.selectOption(`#room-rules [data-rule=${key}]`, { label })
+
+  const host = await player('Asha', 'Buzzsaw')
   await host.click('#online')
   await host.click('#create-room')
   await host.waitForSelector('#lobby:visible')
-  const code = await host.textContent('#code')
-  assert.match(code, /^[A-Z2-9]{6}$/)
+  const code = await text(host, '#code')
+  assert.match(code, /^[A-Z2-7]{6}$/)
   const link = await host.inputValue('#link')
   assert.ok(link.endsWith('?room=' + code))
-  const guest = await player(link)
+  assert.ok(await host.isDisabled('#ready'))
+
+  // The invite link, the host's settings, and a guest who cannot change them.
+  const guest = await player('Asha', 'Chopper', link)
   assert.equal(await guest.inputValue('#room-code'), code)
   await guest.click('#join-room')
   await guest.waitForSelector('#lobby:visible')
-  assert.equal(await guest.textContent('#room-venue'),venue)
-  await guest.selectOption('#model', 'Buzzsaw')
-  await guest.click('#ready')
-  await host.waitForSelector('#ready:enabled')
-  assert.match(await host.textContent('#drivers'), /Buzzsaw/)
-  console.log('Room created and invite link joined, robot selection synchronized')
-  for (const model of ['Roller', 'Sweeper']) {
-    const p = await player()
-    await p.click('#online')
-    await p.fill('#room-code', code.toLowerCase())
-    await p.click('#join-room')
-    await p.waitForSelector('#lobby:visible')
-    await p.selectOption('#model', model)
-    await p.click('#ready')
-    await host.waitForSelector('#ready:enabled')
-  }
-  assert.equal(await host.locator('#drivers > div').count(), 4)
-  await host.screenshot({ path: '.validation/room.png', scale: 'css' })
-  await host.click('#ready')
-  await Promise.all(pages.map(p => p.waitForSelector('main.fight')))
-  await Promise.all(pages.map(p => p.waitForFunction(() => document.querySelector('#clock').textContent !== '03:00')))
-  console.log('Four browsers joined, countdown completed, clocks advancing')
-  for (const [i, p] of pages.entries()) {
-    assert.equal(await p.textContent('#venue-name'),venue)
-    assert.match(await p.textContent('#p-label'), new RegExp('P' + (i + 1)))
-    assert.match(await p.textContent('#others'), /P4/)
-  }
-  // Reverse into clear space so the guest stays alive for the forfeit test.
-  await guest.keyboard.down('s')
-  await host.waitForFunction(() => window.guestReversed)
-  await guest.keyboard.up('s')
-  await guest.screenshot({ path: '.validation/guest.png', scale: 'css' })
-  await host.screenshot({ path: '.validation/host.png', scale: 'css' })
-  console.log('Guest steering acknowledged and simulated by host')
-  await pages[3].close()
-  console.log('Fourth driver closed the tab')
-  await guest.waitForFunction(() => document.querySelector('#others').textContent.includes('P4 OUT'))
-  await pages[2].close()
-  console.log('Third driver closed the tab')
-  await host.waitForFunction(() => document.querySelector('#others').textContent.includes('P3 OUT'))
-  await guest.click('#pause')
-  await guest.click('#change')
-  await host.waitForSelector('#result[open]')
-  assert.equal(await guest.textContent('#venue-name'),'Steel Box')
-  assert.equal(await host.textContent('#outcome'), 'Victory')
-  assert.match(await host.textContent('#reason'), /Forfeit/)
-  await host.click('#rematch')
-  await host.waitForSelector('#lobby:visible')
-  assert.equal(await host.locator('#drivers > div').count(), 1)
+  await has(host, '#drivers', 'Asha 2')
+  await host.click('#room-arena')
+  await host.click('#maps [data-value="Neon Circuit"]')
+  await rule(host, 'mode', 'Deathmatch')
+  await rule(host, 'minutes', '1 minute')
+  await rule(host, 'goal', '20 knockouts')
+  await rule(host, 'charge', 'Double')
+  await has(guest, '#room-venue', 'Neon Circuit')
+  await guest.waitForFunction(() => document.querySelector('#room-rules [data-rule=mode]').selectedOptions[0].text === 'Deathmatch')
+  assert.equal(await guest.locator('#room-rules select:enabled').count(), 0)
+  assert.ok(await guest.isDisabled('#room-arena'))
+  assert.equal(await guest.locator('#drivers .kick').count(), 0)
+  log('Room created, invite link joined, duplicate name numbered, host settings mirrored and locked for the guest')
+
+  // Robot and paint chosen from inside the lobby.
+  await guest.click('#pick-robot')
+  await guest.click('#robots [data-value="Mantis"]')
+  await has(host, '#drivers', 'Mantis')
+  await guest.click('#customize')
+  await guest.click('#looks [data-paint="5"]')
+  await guest.click('#back-lineup')
+  await guest.waitForSelector('#lobby:visible')
+  assert.equal(await guest.evaluate(() => JSON.parse(localStorage.getItem('torque-profile')).looks.Mantis.paint), 5)
+  await guest.fill('#room-chat input', '<img src=x onerror=alert(1)> hi')
+  await guest.keyboard.press('Enter')
+  await has(host, '#room-log', '<img src=x onerror=alert(1)> hi')
+  assert.equal(await host.locator('#room-log img').count(), 0)
+  log('Robot picked, painted and announced from the lobby, chat shown as plain text')
+
+  const crew = await Promise.all([['Ravi', 'Sweeper'], ['Mei', 'Roller'], ['Omar', 'Flipjack'], ['Lena', 'Warhammer'], ['Kofi', 'Scorch'], ['Ines', 'Cyclone']]
+    .map(entry => player(...entry)))
+  await Promise.all(crew.map(p => join(p, code)))
+  await Promise.all([host, guest, ...crew].map(p => seats(p, 8)))
+  const extra = await player('Ninth', 'Bulwark')
+  await extra.click('#online')
+  await extra.fill('#room-code', code.toLowerCase())
+  await extra.click('#join-room')
+  await has(extra, '#room-info', 'Room full')
+  log('Six joined at the same moment, a ninth driver was turned away')
+
+  // A connection that drops in the lobby gets the same seat back.
+  const [ravi] = crew
+  await ravi.evaluate(() => window.channel.close())
+  await has(host, '#drivers', 'Reconnecting')
+  await host.waitForFunction(() => !document.querySelector('#drivers').textContent.includes('Reconnecting'))
+  assert.match(await host.locator('#drivers .seat', { hasText: 'Ravi' }).textContent(), /Sweeper/)
+  await seats(host, 8)
+  log('Lobby connection dropped and the seat was kept')
+
+  await host.locator('#drivers .seat', { hasText: 'Ines' }).locator('.kick').click()
+  const ines = crew.pop()
+  await has(ines, '#room-info', 'removed you')
+  await seats(guest, 7)
+  await join(ines, code)
+  await seats(host, 8)
+  crew.push(ines)
   assert.ok(await host.isDisabled('#ready'))
-  await host.click('#leave')
+  await Promise.all([guest, ...crew].map(p => p.click('#ready')))
+  await host.waitForSelector('#ready:enabled')
+  await host.screenshot({ path: '.validation/room.png' })
+  log('Host removed a driver who then came back, all eight ready')
+
+  const all = [host, guest, ...crew]
+  await host.click('#ready')
+  await Promise.all(all.map(p => p.waitForSelector('main.fight')))
+  await Promise.all(all.map(p => p.waitForFunction(() => !['01:00', '1:00'].includes(document.querySelector('#clock').textContent))))
+  for (const p of all) {
+    assert.equal(await text(p, '#venue-name'), 'Neon Circuit')
+    assert.equal(await p.locator('#others li').count(), 8)
+  }
+  const clocks = await Promise.all(all.map(p => text(p, '#clock')))
+  const seconds = clocks.map(c => Number(c.split(':')[1]))
+  assert.ok(Math.max(...seconds) - Math.min(...seconds) <= 1, clocks.join())
+  log('Fight started on all eight with matching clocks')
+
+  // Steering, a charged power and chat travel from guest to host and back.
+  const [first] = (await frame(guest)).bots.slice(1)
+  await guest.keyboard.down('s')
+  await until(guest, f => Math.hypot(f.bots[1].pose[0] - first.pose[0], f.bots[1].pose[2] - first.pose[2]) > .8 || f.bots[1].life, 'guest moved on the host')
+  await guest.keyboard.up('s')
+  await guest.keyboard.press('Enter')
+  await guest.keyboard.type('wasd e x')
+  await guest.keyboard.press('Enter')
+  await has(host, '#chat-log', 'wasd e x')
+  await until(guest, f => f.bots[1].power >= 100, 'power charged')
+  await guest.waitForFunction(() => !document.querySelector('#clock').textContent.startsWith('01'))
+  let fired = false
+  for (let i = 0; i < 40 && !fired; i++) {
+    await guest.keyboard.press('x')
+    await guest.waitForTimeout(150)
+    fired = (await frame(guest)).bots[1].power < 90
+  }
+  assert.ok(fired, 'the guest power reached the host')
+  await Promise.all([host.screenshot({ path: '.validation/host.png' }), guest.screenshot({ path: '.validation/guest.png' })])
+  log('Guest steering, charged power and match chat reached the host')
+
+  // A dropped connection keeps the seat, autopilot covers, the driver returns.
+  await guest.evaluate(() => { window.frame = undefined; window.channel.close() })
+  await has(host, '#notice', 'lost connection')
+  await until(guest, f => !f.bots[1].left && f.tick > 0, 'guest reconnected to the same robot')
+  assert.ok(await guest.isVisible('#clock'))
+  log('Guest dropped, autopilot took over, the same seat resumed after reconnecting')
+
+  // One leaves for good, someone else takes the seat for the next round.
+  await crew[2].context().close()
+  await until(guest, f => f.bots.some(b => b.left), 'departed robot left the fight')
+  await extra.fill('#room-code', code)
+  await extra.click('#join-room')
+  await has(extra, '#ready', 'Fight in progress')
+  log('One tab closed mid-fight, a late driver is waiting for the next round')
+
+  const playing = [host, guest, crew[0], crew[1], crew[3], crew[4], ines]
+  await Promise.all(playing.map(p => p.waitForSelector('#result[open]', { timeout: 90000 })))
+  const tables = await Promise.all(playing.map(p => p.locator('#scores tr').evaluateAll(rows =>
+    // Each screen calls its own driver "You", so compare by robot.
+    rows.map(r => [r.querySelector('small').textContent, ...[...r.children].slice(2).map(c => c.textContent)].join(' ')))))
+  for (const table of tables) assert.deepEqual(table, tables[0])
+  const outcomes = await Promise.all(playing.map(p => text(p, '#outcome')))
+  assert.ok(outcomes.filter(o => /victory/i.test(o)).length <= 1, outcomes.join())
+  await host.screenshot({ path: '.validation/online-result.png' })
+  log('Same final scores on every screen: ' + tables[0].join('  '))
+
+  await host.click('#rematch')
+  const second = [...playing, extra]
+  await Promise.all(second.map(p => p.waitForSelector('#lobby:visible')))
+  await Promise.all(second.map(p => seats(p, 8)))
+  if (outcomes.some(o => /victory/i.test(o))) await has(extra, '#drivers', '1 win')
+  await rule(host, 'mode', 'Team battle')
+  await host.click('#room-arena')
+  await host.click('#maps [data-value="Scrap Canyon"]')
+  await has(extra, '#room-venue', 'Scrap Canyon')
+  await extra.waitForSelector('#team-choice:visible')
+  await extra.click('[data-team="1"]')
+  await extra.waitForSelector('[data-team="1"][aria-pressed=true]')
+  await Promise.all(second.slice(1).map(p => p.waitForSelector('#ready:enabled')))
+  await Promise.all(second.slice(1).map(p => p.click('#ready')))
+  await host.waitForSelector('#ready:enabled')
+  await host.click('#ready')
+  await Promise.all(second.map(p => p.waitForSelector('main.fight')))
+  await until(extra, f => f.tick > 60, 'second fight running')
+  assert.equal(await text(extra, '#venue-name'), 'Scrap Canyon')
+  log('Second round: new arena and teams, the late driver has a robot')
+
+  // Everyone but the host leaves; the last team standing wins by forfeit.
+  await Promise.all(second.slice(1).map(async p => { await p.click('#pause'); await p.click('#change') }))
+  await host.waitForSelector('#result[open]')
+  assert.match(await text(host, '#reason'), /Forfeit/)
+  assert.ok(await guest.isVisible('#selection'))
+  await host.click('#rematch')
+  await seats(host, 1)
+  await rule(host, 'cpus', '3')
+  await rule(host, 'mode', 'Last bot standing')
+  await host.waitForSelector('#ready:enabled')
+  const late = guest
+  await join(late, code)
+  await seats(host, 2)
+  await late.click('#ready')
+  await host.click('#ready')
+  await Promise.all([host, late].map(p => p.waitForSelector('main.fight')))
+  assert.equal(await late.locator('#others li').count(), 5)
+  await until(late, f => f.bots.length === 5 && f.tick > 30, 'fight with computer drivers')
+  await host.click('#pause')
+  await host.click('#change')
+  await has(late, '#room-info', 'host has left')
+  log('Forfeit, computer drivers filling seats, and room closure passed')
   assert.deepEqual(errors, [])
-  console.log('Forfeit, victory, lobby reset and room closure passed')
+  log('No browser errors')
 } catch (err) {
   console.error(err, errors)
-  for (const p of pages) if (!p.isClosed()) console.log((await p.locator('body').innerText()).slice(-400))
+  for (const p of pages) if (!p.isClosed()) {
+    console.log(p.label, (await p.locator('body').innerText().catch(() => '')).replace(/\s+/g, ' ').slice(-260))
+  }
   process.exitCode = 1
 } finally {
   await browser?.close()

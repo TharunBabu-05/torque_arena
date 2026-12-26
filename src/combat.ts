@@ -191,7 +191,7 @@ export class Combat {
     const { kind } = source.spec
     const { harm, transfer: share, pierce } = hitting[kind]
     source.hits++
-    if (kind === 'flame') return this.damage(target, hit, 5.3 * source.tune.power, source, true)
+    if (kind === 'flame') return this.damage(target, hit, 5.9 * source.tune.power, source, true)
     energy *= source.tune.power
     // Spend stored rotational energy on a separating impulse. The rest goes
     // into deformation and heat. Reduced mass couples both rigid bodies.

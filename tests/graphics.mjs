@@ -12,7 +12,7 @@ try {
   await mkdir('.validation', { recursive: true })
   browser = await chromium.launch({
     channel: process.env.BROWSER_CHANNEL || 'chrome', headless: true,
-    args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader'],
+    args: ['--enable-unsafe-swiftshader', '--use-angle='+(process.env.ANGLE||'swiftshader'),'--ignore-gpu-blocklist'],
   })
   const p = await browser.newPage({ viewport: {width: 960,height: 600}, hasTouch:true })
   p.setDefaultTimeout(60000)
@@ -43,32 +43,38 @@ try {
     const image = await shot(level)
     assert.ok(image.length>60000, 'Empty arena at '+level)
     console.log(level+' rendered and persisted')
-    if(level==='High') {
-      await p.click('#garden')
-      await p.waitForSelector('#garden[aria-pressed=true]')
-      await shot('garden')
+  }
+  // Every arena has to compile its own shaders and survive a drive.
+  const venues = ['Garden Yard','Molten Foundry','Frost Dock','Neon Circuit','Scrap Canyon','Steel Box']
+  for (const venue of venues) {
+    await p.click('#venues')
+    await p.click('#maps [data-value="'+venue+'"]')
+    await p.waitForFunction(v=>document.querySelector('#venue-choice').textContent===v && !document.querySelector('#transition[open]'),venue)
+    if (venue==='Garden Yard') {
       await p.reload()
       await loaded()
-      assert.equal(await p.textContent('#venue-name'),'Garden Yard')
-      await p.click('#free')
-      await p.keyboard.down('w')
-      await p.waitForFunction(()=>Number(document.querySelector('#speed').textContent)>8)
-      await shot('water')
-      await p.keyboard.up('w')
-      await p.click('#practice')
-      await p.click('#steel')
-      await p.waitForSelector('#steel[aria-pressed=true]')
-      assert.deepEqual(errors,[])
-      console.log('Garden selection, persistence, driving and return to Steel Box passed')
+      assert.equal(await p.textContent('#venue-choice'),venue)
     }
+    await p.click('#free')
+    await p.keyboard.down('w')
+    await p.waitForFunction(()=>Number(document.querySelector('#speed').textContent)>8)
+    await p.keyboard.up('w')
+    const image = await shot(venue.split(' ')[0])
+    assert.ok(image.length>60000,'Empty '+venue)
+    await p.click('#practice')
+    assert.deepEqual(errors,[])
   }
-  for (const [slot,name] of [['p','Chopper'],['b','Roller'],['p','Buzzsaw'],['b','Sweeper']]) {
-    if (name === 'Buzzsaw') await p.click('#p-next')
-    if (name === 'Sweeper') await p.click('#b-prev')
-    await p.click('#'+slot+'-inspect')
+  console.log('Six arenas selected, driven and persisted')
+  const robots = ['Sweeper','Roller','Chopper','Buzzsaw','Flipjack','Warhammer','Scorch','Mantis','Bulwark','Cyclone']
+  const pictures = new Set()
+  for (const name of robots) {
+    await p.click('#p-pick')
+    await p.click('#robots [data-value="'+name+'"]')
+    await p.click('#p-inspect')
     assert.equal(await p.textContent('#inspect-name'),name)
-    assert.match(await p.textContent('#specs'),/rpm/)
+    assert.match(await p.textContent('#specs'),/km\/h/)
     const before = await shot(name)
+    pictures.add(before.toString('base64'))
     if (name === 'Buzzsaw') {
       await p.mouse.move(400,320)
       await p.mouse.down()
@@ -82,10 +88,11 @@ try {
     await p.keyboard.press('Escape')
     assert.ok(await p.isVisible('#selection'))
   }
+  assert.equal(pictures.size,10)
   await p.setViewportSize({width:390,height:844})
   await p.tap('#p-inspect')
   await p.waitForSelector('#inspect-name:visible')
-  assert.equal(await p.textContent('#inspect-name'),'Buzzsaw')
+  assert.equal(await p.textContent('#inspect-name'),'Cyclone')
   await p.tap('#zoom-out')
   await shot('phone')
   await p.tap('#back-lineup')
@@ -94,7 +101,7 @@ try {
   await p.waitForFunction(()=>document.querySelector('#clock').textContent !== '03:00')
   await shot('match')
   assert.deepEqual(errors,[])
-  console.log('Four models, rotation, zoom, mobile and live match passed without WebGL errors')
+  console.log('Ten models, rotation, zoom, mobile and live match passed without WebGL errors')
 } finally {
   await browser?.close()
   await web.close()

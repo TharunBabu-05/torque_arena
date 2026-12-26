@@ -1,12 +1,12 @@
 # Torque Arena
 
-**[Play Torque Arena](https://tharunbabu-05.github.io/torque_arena/)** · [Download the game ZIP](https://tharunbabu-05.github.io/torque_arena/downloads/torque-arena-0.6.0.zip)
+**[Play Torque Arena](https://tharunbabu-05.github.io/torque_arena/)**
 
-Stage 6 brings customizable touch controls, smaller initial downloads and a shareable build for phones and computers.
+Build a battle robot, charge its power and fight up to seven friends in the browser. Stage 8 adds ten robots with their own powers, a workshop, six larger arenas, eight-driver rooms the host can customize, and a mouse camera for laptops.
 
-Host a two-to-four-player match with friends, fight the CPU, or take the untimed free drive course. Both arenas measure 18 m × 18 m. A round lasts up to three minutes. Win by knockout or on the judges’ scorecard.
+Every arena measures 28 m × 28 m. Fight friends online, fight up to seven computer drivers, or take the untimed free drive.
 
-![Choosing Chopper against Roller in Steel Box](docs/practice.png)
+![Eight robots fighting in Molten Foundry](docs/fight.png)
 
 ## Play on a phone
 
@@ -14,7 +14,9 @@ Open [the game](https://tharunbabu-05.github.io/torque_arena/) in a browser with
 
 Open **Pause** during a match or free drive to put the stick on either side. Choose **Precise** for small corrections, **Balanced** for normal steering or **Quick** for tighter turns with less thumb movement. The browser remembers these choices. On supported phones, you can add the game to your home screen. You still need a connection to load the site.
 
-![Garden Yard on a phone with the steering stick on the right](docs/mobile.png)
+Drag anywhere else on the arena to look around. The round power button fills as the power charges. Tap it when it glows.
+
+![A team battle on a phone](docs/mobile.png)
 
 ## Play locally
 
@@ -29,12 +31,20 @@ Open the local address that Vite prints, usually [http://localhost:5173](http://
 
 ## Choose an arena
 
-Pick **Steel Box** or **Garden Yard** above the robots. This choice also applies to **Free drive** and to new multiplayer rooms you host. Your browser saves your preference. The game fetches the selected arena’s materials first. Choosing the other arena or joining a room there loads the additional scenery. If the download fails, go back and select the arena again.
+Press **Arena** above the robots. The choice also applies to **Free drive** and to new rooms you host, and your browser remembers it. The game downloads extra scenery only for the arena you pick.
 
-- **Steel Box** has a metal floor and timed saws, hammers and flame vents. Follow the yellow warning lights and keep an escape route open.
-- **Garden Yard** has sunlit paving, trees and shallow pools. Blue patches on the map mark water. Grip drops at each wet tire and the water slows the robot. Stay on the dry outside lanes for a faster approach or try to push the other driver into a pool. The outdoor court has no timed traps.
+![The six arenas](docs/arenas.jpg)
 
-![Garden Yard with shallow pools and two starting robots](docs/garden.png)
+| Arena | What to watch for |
+| --- | --- |
+| Steel Box | Timed floor saws, wall hammers and flame vents. |
+| Garden Yard | Shallow pools cut grip and slow you down. No timed traps. |
+| Molten Foundry | Lava burns tires. Crucibles give cover and flame vents fire between them. Scorch is immune to the heat. |
+| Frost Dock | Black ice takes away most of your steering. Containers block the lanes and hammers guard two walls. |
+| Neon Circuit | Boost pads throw you forward. Bumpers bounce robots back. No timed traps. |
+| Scrap Canyon | Deep sand slows every wheel. Containers and tires give cover, and hammers guard two walls. |
+
+Timed traps flash yellow before they strike and turn red while active. The host can switch them off.
 
 ## Watch a highlight
 
@@ -42,11 +52,16 @@ After a fight with a metal impact, press **Watch best hit** on the scorecard. Th
 
 Each device keeps up to about 1.3 seconds before and 1.7 seconds after the hit in memory. Online guests see a reconstruction from their received snapshots. A room reset or host departure ends playback. There is no video upload or video file saved.
 
-## Inspect a robot
+## Customize a robot
 
-Press **Inspect** under either machine in the selection screen. Drag to orbit the camera. Use the wheel or the **−** and **+** buttons to zoom. The circular arrow or **R** restores the initial view. Use **Back** or **Esc** to return to the lineup. The figures show the undamaged machine’s design ratings. The simulation tracks the actual wheel contact, weapon speed and accumulated damage during a fight.
+Press **Customize** under your robot, or inside a room. Drag to turn it and use the wheel to zoom. Each of the ten robots keeps its own design:
 
-![Buzzsaw inspection with its toothed disc, self-righting arm and drive wheels](docs/inspection.png)
+- 13 paints, 6 trim colors, 8 patterns, 4 finishes, underglow and a race number
+- A tuning kit that trades one strength for another. A host can switch kits off for an even fight.
+
+**Random** rolls a design and **Reset** returns to stock. Other drivers in a room see your design.
+
+![Warhammer in the workshop](docs/inspection.png)
 
 ## Graphics settings
 
@@ -65,77 +80,106 @@ All settings use ACES tone mapping. High and Ultra also add SMAA, a color lookup
 
 To limit GPU load on large or high-density screens, Low, Medium, High and Ultra cap the drawing buffer at about 1.05, 1.85, 2.7 and 5.4 million pixels respectively. The renderer lowers its internal resolution during sustained slow frames, then raises it when performance recovers. Robot meshes share compressed vertex buffers between detail levels. Distant parts omit small hardware. Pool waves use a bounded set of expanding ripples, the refracted paving is sampled from the floor map and the water reflects the garden panorama. Smoke and fire use small ray-marched volumes. These are real-time approximations, so the pools do not reflect every moving part or simulate displaced water.
 
-## Practice against the computer
+## Pick a robot
 
-Use the arrows beside each robot to choose your yellow machine and the red CPU opponent. Press **Start fight**. Both weapons start spinning up. Turn toward your opponent, let your spinner gain speed, then attack from the side. Back away after impact to let the weapon recharge. Press C twice for an overhead view. Use the pause menu to restart or change robots.
+Press the robot's name to see all ten, or use the arrows. The button above **Start fight** opens the match settings, where you choose the mode and one to seven computer drivers.
 
-| Robot | Drive | Weapon | How to use it |
+| Robot | Weapon | Strength | Charged power |
 | --- | --- | --- | --- |
-| Sweeper | 2WD | Horizontal bar | Use its reach and high impact energy. Allow room for recoil and guard the exposed wheels. |
-| Roller | 2WD | Drum | Turn quickly to flank the opponent. At full spin a fast pivot lifts a tire. Avoid Chopper's forks. |
-| Chopper | 4WD | Vertical bar | Use the low forks and strong traction to lift or pin. An inverted Chopper has no recovery arm. |
-| Buzzsaw | 4WD | Vertical disc | Attack frequently with fast spin-up. The taller nose gives up leverage. Use the arm if tipped. |
+| Sweeper | Horizontal bar | Longest reach, drives upside down | **Overspin**: the bar passes its limit for 5 seconds |
+| Roller | Drum | Fastest turning, drives upside down | **Turbo**: 55% more speed and harder launches for 4 seconds |
+| Chopper | Vertical bar | Forks and 18% more traction | **Uppercut**: the next hit launches much harder |
+| Buzzsaw | Vertical disc | Rapid spin-up, rights itself | **Shredder**: the disc bites repeatedly for 5 seconds |
+| Flipjack | Pneumatic flipper | Throws robots high, flips itself back | **Rocket leap**: jump forward and slam the ground |
+| Warhammer | Overhead hammer | Blows go straight through armor | **Quake**: a ground shock hits rivals within 4.5 m |
+| Scorch | Flamethrower | Burns from range, immune to fire and lava | **Inferno**: a ring of fire burns for 4 seconds |
+| Mantis | Hydraulic claw | Grabs, holds and crushes | **Harpoon**: reels in a rival up to 9 m ahead |
+| Bulwark | Armored ram | Heaviest, takes half damage from the front | **Fortress**: blocks 75% of damage for 6 seconds |
+| Cyclone | Full-body spinner | Hits on every side | **Static burst**: shuts down weapons within 5 m |
+
+Powers charge with match time. The first charge takes about 20 seconds, and by the final bell they fill twice as fast. Press **X** or left click when the meter glows.
+
+The [Stage 8 tests](tests/stage8.test.ts) check what each power does. In 270 duels between computer drivers, every robot won between 41% and 57%.
 
 ## Play with friends
 
-![Four drivers ready in a sample Steel Box room](docs/room.png)
+![A room with a team battle set up](docs/room.png)
 
-1. Pick an arena, then open **Multiplayer → Create room**. Guests get the host’s arena for the room. Everyone needs the same game version. The host is player 1. Choose your robot in the room.
-2. Use **Copy invite** or the **Share invite** icon on supported devices to share the link or the six-character code with up to three friends. A link opens the game with the code filled in. Each guest presses **Join**, selects a robot and presses **Ready up**. Changing the robot clears that guest’s ready status.
-3. When everyone is ready, the host presses **Start fight**. Drive after the three-second countdown. The left bar is yours, the right bar tracks the closest opponent and the short roster shows everyone in a larger fight.
-4. After the match, the host can choose **Return to room**. Players can switch robots and ready up again. If the host leaves, the room closes.
+1. Open **Multiplayer**, type your driver name and press **Create room**.
+2. Press **Copy invite** and send the link, or read out the six-character code. Up to eight drivers can join.
+3. Each guest picks and customizes a robot, then presses **Ready up**. Everyone can chat in the room and during the fight.
+4. The host presses **Start fight** when all drivers are ready. After the fight the host returns everyone to the room, where wins are counted.
 
-**Use a shared HTTPS address for invite links.** An address beginning with `localhost` or `127.0.0.1` only reaches the computer that opens it. For a local test, use a second browser window on the same computer. Friends running their own copy of the same version can enter the code directly.
+### Host settings
 
-Keep the host tab visible during play. In an online game the menu brakes your robot while the fight continues. Leaving forfeits your place. After a knockout you can watch the remaining drivers from overhead. The last mobile robot wins. In a three- or four-driver decision, the judges divide each category proportionally among survivors, rounding to hundredths. Equal top totals produce a draw.
+Only the host can change these. Guests see every change at once.
 
-The game uses the public PeerJS broker to set up WebRTC connections. The host simulates the match. There is no host migration. To use your own PeerServer, set `VITE_PEER_SERVER` to its public base URL before building or starting Vite. Use HTTPS for a hosted game. A private signaling server alone cannot fix every restricted network. Some connections require a TURN relay. Try a different connection if joining times out.
+| Setting | Choices |
+| --- | --- |
+| Arena | Any of the six |
+| Mode | Last bot standing, Team battle, Deathmatch, King of the hill |
+| Match length | 1 to 10 minutes |
+| Score to win | 5, 10 or 20 knockouts, or 30, 60 or 120 seconds on the hill |
+| Damage | 50% to 200% |
+| Power charging | Off, slow, normal, double |
+| Arena traps, tuning kits, friendly fire | On or off |
+| Computer drivers | 0 to 7, with three skill levels, filling empty seats |
+
+The host can also remove a driver. Someone who joins during a fight waits for the next one.
+
+### If a connection drops
+
+A driver who loses the connection has 20 seconds to come back to the same seat. In a fight, autopilot drives the robot until then. Closing the tab or choosing **Leave match** gives up the seat right away. If the host leaves, the room closes.
+
+**Use a shared HTTPS address for invite links.** An address beginning with `localhost` or `127.0.0.1` only reaches the computer that opens it. Everyone needs the same game version.
+
+The game uses the public PeerJS broker to set up WebRTC connections, then the host's browser runs the match. Some school, office and mobile networks block direct connections and would need a TURN relay, which this project does not include. Try another network if joining times out. To use your own PeerServer, set `VITE_PEER_SERVER` to its public base URL before building.
 
 ## Sound
 
 Click or tap a button to enable audio. The speaker icon opens the mixer for master volume, music, effects and crowd. Press **M** to mute or restore the mix. The browser remembers the settings on this device when site storage is available. Headphones make it easier to locate an opponent by its motors or spinner.
 
-The original three-minute industrial score, [Redline](public/audio/Redline.mp3), starts with the fight and builds to a faster final minute. Pausing a solo fight brings back the filtered menu loop. Resuming picks up at the match clock. Heavy hits briefly lower the music and bring up the crowd. Each robot has a different rotor pitch driven by its actual angular velocity. Weapon damage, detached wheels, arena traps and the knockout count have their own cues. In Garden Yard, each robot has a spatial spray sound that follows its speed through the shallows. Replays drop the pitch of the motors and impacts.
+The original three-minute industrial score, [Redline](public/audio/Redline.mp3), builds to a faster final minute that always lands on the final bell, whatever the match length. Pausing a solo fight brings back the filtered menu loop. Resuming picks up at the match clock. Every weapon type, charged power and floor surface has its own sound. Heavy hits briefly lower the music and bring up the crowd. Each robot has a different rotor pitch driven by its actual angular velocity. Weapon damage, detached wheels, arena traps and the knockout count have their own cues. In Garden Yard, each robot has a spatial spray sound that follows its speed through the shallows. Replays drop the pitch of the motors and impacts.
 
 ## Controls
 
-| Action | Keyboard | Standard gamepad | Touch |
+| Action | Mouse and keyboard | Gamepad | Touch |
 | --- | --- | --- | --- |
-| Inspect from setup | Focus Inspect and press Enter | — | Inspect, then drag and zoom |
-| Choose your robot | A / D | D-pad left / right | Yellow side arrows |
-| Choose the opponent | ← / → | D-pad up / down | Red side arrows |
-| Start a fight | Enter | A | Start fight |
-| Forward / reverse | W / S or ↑ / ↓ | Left stick up / down or RT / LT | Drag stick up / down |
-| Turn left / right | A / D or ← / → | Left stick left / right | Drag stick left / right |
+| Look around | Click the arena, then move the mouse | Right stick | Drag the arena |
+| Zoom | Wheel | — | — |
+| Center the view | Middle click or V | Press right stick | — |
+| Drive and turn | W A S D or arrow keys | Left stick or triggers | Stick |
 | Brake | Hold Space | Hold A | Hold Brake |
-| Toggle spinner | E | B | Spin |
-| Self-right Buzzsaw when tipped | Q | RB | Right |
-| Change view | C | X | Camera |
+| Use the charged power | Left click or X | LB | Power button |
+| Weapon on or off | Right click or E | B | Weapon |
+| Self-right, on robots that can | Q | RB | Right |
+| Change camera | C | X | Camera |
+| Watch the next driver after a knockout | N | LB | — |
+| Chat online | Enter | — | — |
+| Pause, or match menu online | Esc or P | Start | Pause |
 | Reset free drive | R | Y | Reset |
-| Mute / unmute | M | — | Speaker → Mute |
-| Pause / resume (solo) or match menu (online) | Esc or P | Start | Pause / Resume |
-| View controls | H | — | Gamepad icon |
-| Fullscreen, where supported | F | — | Fullscreen icon |
+| Mute, help, fullscreen | M, H, F | — | Header icons |
 
-The four cameras are Chase, High chase, Overhead and Broadcast. Broadcast frames the action from the arena perimeter. The chase camera rises near walls and obstacles. An arrow points toward an opponent outside the frame. On the map P1 is yellow, P2 red, P3 blue and P4 green. White squares mark crates. The speed display uses km/h. D, R, N and B indicate drive, reverse, neutral and brake input.
+**Esc** gives the mouse pointer back. The pause menu has mouse speed, inverted look, automatic centering while you drive, and a drag mode that never captures the pointer.
 
-If a controller is unresponsive, focus the game and press one of its buttons. Use a controller exposed by the browser with the standard Gamepad API layout.
+The four cameras are Chase, High chase, Overhead and Broadcast. An arrow points toward the nearest opponent outside the frame, and name tags show every driver's health.
 
 ## Damage and match rules
 
-- The top bars show chassis integrity. The smaller readouts track spin speed, armor panels and wheels. Damaged tires lose grip, a damaged weapon loses top speed and broken parts come off. You can still drive and push after losing a weapon.
-- In Steel Box, avoid flashing traps. A yellow flash warns that a saw, hammer or flame vent is about to activate. Red means it is active. Striking a wall with a charged weapon causes recoil and wear.
-- The referee counts **10 continuous seconds** without mobility. A failed chassis, loss of every drive wheel, lack of tire contact or a persistent driving stall in open space can start the count. Recovering traction and mobility cancels it. A healthy parked robot is safe. A simultaneous count-out is a draw.
-- In a duel, if both machines survive **3 minutes**, the scorecard splits **5 points for damage, 3 for aggression and 3 for control**. Damage uses actual chassis and component losses inflicted by your weapon. Aggression rewards advancing and connecting hits. Control rewards lifts and close pushes, with extra credit near the wall. Each category is divided proportionally and rounded to whole points. Equal performances split the category evenly. Equal totals are a draw. A knockout takes precedence over points.
-- Choose **Rematch** to restore all parts and fight again. Choose **Change robots** to pick another pairing, or **Free drive** to practice moving crates without combat.
+- The top bars show chassis integrity. Damaged tires lose grip, a damaged weapon loses top speed and broken parts come off. You can still drive and push after losing a weapon.
+- The referee counts **10 seconds** without mobility, or 2.5 seconds in modes with respawns. A failed chassis, loss of every drive wheel, landing upside down or a stall in open space starts the count. Moving again cancels it. A healthy parked robot is safe.
+- **Last bot standing:** one life each. If time runs out, judges split 5 points for damage, 3 for aggression and 3 for control among the survivors.
+- **Team battle:** gold against blue. The last team with a working robot wins.
+- **Deathmatch:** robots return after 4 seconds. The most knockouts wins.
+- **King of the hill:** score by staying in the center circle. Sharing it splits the points. Robots return after 4 seconds.
 
 ## Share a build
 
-Send friends [the play link](https://tharunbabu-05.github.io/torque_arena/) for solo play or create a room and send its invite link to fight together. The [release ZIP](https://tharunbabu-05.github.io/torque_arena/downloads/torque-arena-0.6.0.zip) includes the game, music, arenas and licenses. To host your own copy, extract the archive and serve its contents over HTTP or HTTPS with `index.html` at the top level. Opening it with `file://` can block the game scripts.
+Send friends [the play link](https://tharunbabu-05.github.io/torque_arena/) for solo play or create a room and send its invite link to fight together. `npm.cmd run release` also writes a ZIP that includes the game, music, arenas and licenses. To host your own copy, extract it and serve its contents over HTTP or HTTPS with `index.html` at the top level. Opening it with `file://` can block the game scripts.
 
 ### Update the GitHub Pages site
 
-Run the checks below before publishing. `npm.cmd run release` creates a clean production build and verifies every file in `releases/torque-arena-0.6.0.zip`. The same archive is available under `dist/downloads` for local preview.
+Run the checks below before publishing. `npm.cmd run release` creates a clean production build and verifies every file in `releases/torque-arena-0.8.0.zip`. The same archive is available under `dist/downloads` for local preview.
 
 With push access to this repository, run `npm.cmd run pages` to publish the verified contents and ZIP to the `gh-pages` branch of `origin`. The site serves [the root of that branch](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site). Changes to `main` alone leave the live game unchanged.
 
@@ -158,26 +202,30 @@ npm.cmd test
 npm.cmd run release
 npm.cmd run test:release
 npm.cmd run test:browser
+npm.cmd run test:desktop
 npm.cmd run test:graphics
 npm.cmd run test:rooms
 ```
 
-The tests check driving, contact and sleep, weapon energy and sweeps, component loss, recoil, gyro tilt, self-righting, hazards, a computer attack, the full time limit and the knockout count. They also verify water drag, trap exclusion, bounded replays, score preservation, multiplayer elimination, scoring, packet validation, remote interpolation, local prediction, reconciliation and debris replication. The browser suite starts a temporary local preview of `dist`, then uses installed Chrome and Playwright to test robot selection, a knockout, pause, replay, rematch, free drive, keyboard input, simulated gamepad input and touch gestures. It measures the final audio output and checks muting and the saved mixer level. It writes screenshots to `.validation`. To use installed Edge instead, set `$env:BROWSER_CHANNEL = 'msedge'` before launching the browser suite.
+`npm.cmd test` covers physics, combat, the ten powers, arena floors, the four modes, host rules and hostile network packets. The browser suites use installed Chrome:
 
-The release suite serves the built ZIP at the GitHub Pages project path in Chrome. It checks the initial download, two simultaneous touches, steering preferences, rotation, cancelled gestures, retrying an interrupted arena download and opening a room invite.
+- **browser**: a full fight, replay, sound output, keyboard, simulated gamepad and touch.
+- **desktop**: mouse camera, galleries, workshop, match settings and an eight-robot fight.
+- **graphics**: the four presets, six arenas and ten robots, checking for WebGL errors.
+- **rooms**: eight separate browsers in one room over real WebRTC with a local broker. It covers simultaneous joins, a ninth driver, host settings, removal, chat, steering, powers, dropped connections, late joiners, matching scores, teams, computer drivers and room closure.
+- **release**: the built ZIP served from a subfolder on a phone-sized screen.
 
-The graphics suite opens the production build, switches between the four presets and both venues, checks for rendering errors and exercises inspection, zoom, touch and a live match. The gameplay and graphics suites run with software WebGL for reproducibility. They do not benchmark a physical GPU.
-
-The room suite creates its own temporary PeerServer on the loopback interface, builds into `.validation` and connects four isolated Chrome sessions over real WebRTC data channels. It checks invites, host arena selection, restoration of guest preferences, seat assignments, host-side steering, disconnects, forfeits and lobby reset. This test runs on Garden Yard with a local broker. To repeat it in Steel Box in PowerShell, run `$env:VENUE='Steel Box'` before `npm.cmd run test:rooms`. Clear the override with `Remove-Item Env:VENUE`.
+They use software WebGL by default so results repeat on any computer. Set `$env:ANGLE = 'd3d11'` to run them on the graphics card, which is much faster. Set `$env:BROWSER_CHANNEL = 'msedge'` to use Edge. Screenshots go to `.validation`.
 
 ## Project guide
 
-- [Simulation](src/simulation.ts) runs Rapier with continuous collision detection at a fixed 60 Hz. Each [robot](src/robot.ts) starts at 108 kg. Differential impulses act at the tire contact points.
+- [Simulation](src/simulation.ts) runs Rapier with continuous collision detection at a fixed 60 Hz. Each [robot](src/robot.ts) weighs 104 to 146 kg. Differential impulses act at the tire contact points.
 - [Weapon sweeps](src/weapons.ts) trace successive positions of sample spheres along the rotating cutters in the moving opponent's local frame. The [combat simulation](src/combat.ts) converts stored energy `E = ½ I ω²` into separation impulses, recoil and damage. The geometry, component hit zones, energy transfer factors and assisted recovery impulse are gameplay approximations. The CPU uses the same drive commands as the player.
 - [Input](src/input.ts) maps devices to throttle, steering and brake. [The game loop](src/main.ts) advances the simulation and handles pause, resume and reset.
-- [Networking](src/net/room.ts) accepts guests’ controls, sends host state about 20 times per second and keeps the room alive. [The guest simulation](src/net/state.ts) interpolates other drivers with a 75 ms buffer and replays unacknowledged inputs after each correction.
+- [Networking](src/net/room.ts) accepts guests’ controls, sends host state about 20 times per second and keeps seats through short dropouts. [Packets](src/net/packets.ts) are validated and state travels in a [binary format](src/net/codec.ts), about 700 bytes for eight robots. [The guest simulation](src/net/state.ts) interpolates other drivers with a 75 ms buffer and replays unacknowledged inputs after each correction.
 - [Audio](src/audio.ts) uses Web Audio for motor synthesis, spatial positioning, impact layering and mixing. The original score, steel sounds and crowd recordings were generated for Torque Arena with Sound and encoded as MP3.
 - [Rendering](src/graphics/view.ts) interpolates physics poses for Three.js. [Robot bodies](src/graphics/rig.ts) and [weapons](src/graphics/equipment.ts) are modeled in meters. Rigid geometry is merged per material and moving parts keep separate pivots. Hits deform the [access panel](src/graphics/deck.ts) and leave marks in its paint. Restarting restores the saved surface.
+- [Arena layouts](src/venue.ts), [match rules](src/rules.ts) and [designs](src/looks.ts) are plain data. The four newest arenas are built in [stages](src/graphics/stages.ts). Run `node scripts/thumbs.mjs` to redraw the cards after changing a robot or arena.
 - [Garden Yard](src/graphics/garden.ts) shares its pool layout with [wheel contact and audio](src/venue.ts). [Particles](src/graphics/particles.ts) simulate sparks, plumes and trails. [Replays](src/replay.ts) reuse the multiplayer pose format and play in a separate Rapier world.
 - [Finishes](src/graphics/finish.ts) combine clearcoat, flake normals, triplanar wear, anisotropic metal and iridescent cutting surfaces. The [floor](src/graphics/floor.ts) uses a height field for seams and bolt sockets. [Lighting](src/graphics/lighting.ts) combines image-based lighting, shadow maps and cube captures with [screen-space passes](src/graphics/screen.ts).
 - The [offline bake](scripts/bake.mjs) captures the empty Steel Box at 72 grid positions, projects the light onto spherical harmonics and runs a bounce pass. Run `npm.cmd run bake` with Chrome after editing the permanent arena lighting or geometry. Commit the updated `public/materials/steel-box.sh.bin` before building. The checked-in atlas is ready to use.

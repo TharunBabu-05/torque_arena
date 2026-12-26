@@ -261,7 +261,10 @@ export class View {
     this.orbit.pitch = clamp(this.orbit.pitch + y, -.5, 1.02)
     this.orbit.idle = 0
   }
-  zoom(factor: number) { this.orbit.zoom = clamp(this.orbit.zoom * factor, .55, 2.4) }
+  zoom(factor: number) {
+    this.orbit.zoom = clamp(this.orbit.zoom * factor, .55, 2.4)
+    this.orbit.idle = 0
+  }
   recenter() { Object.assign(this.orbit, { yaw: 0, pitch: 0, zoom: 1, idle: 9 }) }
 
   // Follow the next robot still in the fight.

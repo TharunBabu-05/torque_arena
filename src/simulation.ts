@@ -48,7 +48,9 @@ export class Simulation {
       boundary(shape.setRestitution(s.bounce).setRestitutionCombineRule(RAPIER.CoefficientCombineRule.Max).setFriction(0.2))
     }
     if (models) {
-      const bots = models.map(model => new Robot(world, model, rules.tuning))
+      // A seat keeps its team between fights, but only a team battle uses it.
+      const bots = models.map(model => new Robot(world, typeof model === 'string' || rules.mode === 'teams'
+        ? model : { ...model, team: -1 }, rules.tuning))
       this.player = bots[localIndex]
       this.combat = new Combat(world, bots, venue, rules)
     } else {

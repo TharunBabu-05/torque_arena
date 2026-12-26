@@ -59,7 +59,7 @@
 /* Room */
 #room { width: min(460px, 94vw) }
 #room.wide { width: min(1060px, 96vw) }
-#room.wide .menu-inner { padding-block: clamp(14px, 2.6vh, 28px) }
+#room.wide .menu-inner { padding-block: clamp(14px, 2.6vh, 28px) 0 }
 #room.wide h2 { font-size: 40px; margin: 0 0 14px }
 #connect { display: grid; gap: 18px }
 #connect label { margin: 0 0 9px !important }
@@ -88,12 +88,12 @@
 #room #room-chat input { flex: 1; min-width: 0; padding: 9px 12px; border-radius: 0 0 0 5px; font-size: 14px; border-color: #2c3645 }
 #room-chat button { flex: 0 0 74px; min-height: 0; border-radius: 0 0 5px 0; font-size: 15px }
 .setup-side { display: grid; gap: 14px; align-content: start; min-width: 0 }
-.mine { display: grid; grid-template-columns: 112px 1fr 1fr; gap: 8px 12px; align-items: center }
-.mine img { width: 112px; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 5px; grid-row: span 2; background: #161f2c }
-.mine > div:nth-child(2) { grid-column: 2 / -1 }
-.mine b { display: block; font: italic 800 27px/1 'Barlow Condensed'; text-transform: uppercase }
-.mine span { display: block; margin-top: 4px; font-size: 13px; line-height: 1.3; color: #b8c6d6 }
-.mine button { min-height: 36px; font-size: 15px }
+.setup-side .mine { display: grid; grid-template-columns: 112px 1fr 1fr; gap: 8px 12px; align-items: center }
+.setup-side .mine img { width: 112px; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 5px; grid-row: span 2; background: #161f2c }
+.setup-side .mine > div:nth-child(2) { grid-column: 2 / -1 }
+.setup-side .mine b { display: block; font: italic 800 27px/1 'Barlow Condensed'; text-transform: uppercase }
+.setup-side .mine span { display: block; margin-top: 4px; font-size: 13px; line-height: 1.3; color: #b8c6d6 }
+.setup-side .mine button { min-height: 36px; font-size: 15px }
 #team-choice { grid-column: 1 / -1; display: flex; gap: 8px }
 [data-team][aria-pressed=true] { background: #ffb31026; border-color: #ffb310; color: #ffb310 }
 [data-team="1"][aria-pressed=true] { background: #2aa3ff26; border-color: #2aa3ff; color: #6ec1ff }
@@ -106,11 +106,17 @@
 #room-arena small { font: 500 13px 'Barlow'; color: #b8c6d6 }
 #room .menu-actions { margin-top: 0 }
 #room .menu-actions .primary { width: auto; flex: 1.7 }
-#room.wide #room-info { margin: 14px 0 12px }
+#room.wide #room-info { margin: 0 0 10px }
+/* Starting and leaving stay in reach however long the settings are. */
+#room.wide footer { position: sticky; bottom: 0; z-index: 1; padding: 12px 0 clamp(14px, 2.6vh, 24px); background: #0e141d }
 
 /* Workshop */
 .garage-caption {
-  position: absolute; left: var(--edge); bottom: var(--bottom); width: min(330px, 31vw); pointer-events: none; text-shadow: 0 2px 6px #050a12;
+  position: absolute; left: var(--edge); bottom: var(--bottom); width: min(330px, 31vw); isolation: isolate; pointer-events: none; text-shadow: 0 2px 6px #050a12;
+}
+.garage-caption::before {
+  content: ''; position: absolute; z-index: -1; inset: -50px -70px -60px -90px;
+  background: radial-gradient(closest-side, #060b12d0 35%, transparent);
 }
 #class-name { color: var(--accent); font: 700 15px 'Barlow' }
 #inspect-name { font-size: clamp(42px, 4.6vw, 72px); margin: 2px 0 8px }
@@ -225,11 +231,10 @@ main:not(.setup) #arena { cursor: grab }
   #feed { font-size: 12px; top: calc(var(--top) + 58px) }
   #chat { bottom: calc(var(--bottom) + var(--stick) + 60px) }
   .keys #charge {
-    right: calc(var(--edge) + var(--pedal) + var(--aux) + var(--space) * 2); width: var(--pedal); height: var(--pedal); min-width: 0; padding: 4px !important;
+    position: absolute; bottom: var(--bottom); right: calc(var(--edge) + var(--pedal) + var(--aux) + var(--space) * 2); width: var(--pedal); height: var(--pedal); min-width: 0; padding: 4px !important;
     border-radius: 50%; justify-content: center; white-space: normal; line-height: 1.05; font-size: 12px; text-align: center;
   }
   .stick-right .keys #charge { right: auto; left: calc(var(--edge) + var(--pedal) + var(--aux) + var(--space) * 2) }
-  #charge i { transform-origin: bottom }
 }
 @media (max-width: 760px) {
   #venues { left: 0; top: 48px; transform: none; height: 40px }
@@ -248,6 +253,8 @@ main:not(.setup) #arena { cursor: grab }
   .picker p { max-width: 40vw; margin-inline: auto }
   #result :is(td, th) { padding: 6px 5px; font-size: 13px }
   #goal { font-size: 10px }
+  /* The judges' detail columns do not fit. */
+  #result tr:has(:nth-child(7)) > :is(:nth-child(4), :nth-child(5)) { display: none }
 }
 @media (max-height: 540px) and (orientation: landscape) {
   .picker p, #setup-rules { font-size: 12px }
@@ -256,5 +263,12 @@ main:not(.setup) #arena { cursor: grab }
   .garage-caption p { display: none }
   #inspect-name { font-size: 30px }
   #specs { gap: 3px; margin-top: 4px }
-  #others li:nth-child(n + 9) { display: none }
+  #others { gap: 1px }
+  #others li { padding: 1px 6px; font-size: 10px }
+  #others .bar { height: 2px; margin-top: 1px }
+}
+@media (max-height: 760px) and (min-width: 981px) {
+  .seat { min-height: 29px }
+  .seat .kick { min-height: 22px }
+  #drivers { margin: 10px 0; gap: 4px }
 }

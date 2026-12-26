@@ -30,6 +30,9 @@ function spatial(ctx: AudioContext, destination: AudioNode) {
   return p
 }
 
+// Length of the score in seconds.
+const SONG = 180
+
 // Blend the tail into the samples immediately before the loop head.
 function loopBuffer(ctx: AudioContext, source: AudioBuffer, start: number, stop: number, blend: number) {
   const sr = source.sampleRate
@@ -192,16 +195,20 @@ export class Engine {
 
   // AudioBufferSourceNodes are single use. On resume, enter the song at
   // the actual match time, including when the download finished mid-fight.
-  private startScore(seconds: number) {
+  // The finale always lands on the final bell, so a short match joins late
+  // and a long one goes around again.
+  private startScore(seconds: number, length = SONG) {
     const buffer = this.samples.Redline
-    if (!buffer || this.score || seconds >= buffer.duration) return
+    if (!buffer || this.score) return
+    const entry = (((seconds - length) % SONG) + SONG) % SONG
     const source = this.ctx.createBufferSource()
     const volume = gain(this.ctx, this.filter)
     this.score = { source, volume }
     source.buffer = buffer
-    source.loop = this.scene === 'free'
+    source.loop = true
+    source.loopEnd = SONG
     source.connect(volume)
-    source.start(0, seconds)
+    source.start(0, entry)
     source.onended = () => volume.disconnect()
     ease(this.ctx, volume.gain, 0.76, 0.085)
     ease(this.ctx, this.menu.gain, 0, 0.07)
@@ -348,7 +355,7 @@ export class Engine {
     this.lastSpeed = sim.speed
     this.ear.copy(sim.player.position)
     if (!match) return
-    if (!countdown && !match.result && this.scene === 'fight' && !this.score) this.startScore(match.tick / 60)
+    if (!countdown && !match.result && this.scene === 'fight' && !this.score) this.startScore(match.tick / 60, match.limit / 60)
     while (this.seen < match.impacts.length) {
       const hit = match.impacts[this.seen++]
       if (hit.kind === 'metal' && match.tick - hit.tick < 60) this.impact(hit.amount, hit.target.position)

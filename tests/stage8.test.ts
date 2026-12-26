@@ -226,6 +226,24 @@ test('six larger arenas keep starts and cover clear, and their floors act on rob
   }
 })
 
+test('Cyclone settles flat instead of rolling on its rim', () => {
+  for (const roll of [80, 100, 260]) {
+    const { sim, bots } = fight(['Cyclone', 'Roller'])
+    const [bot] = bots
+    place(sim, 1, 12, 12)
+    place(sim, 0, 0, 0)
+    bot.omega = specs.Cyclone.max
+    const a = roll * Math.PI / 360
+    bot.body.setTranslation({ x: 0, y: 1.05, z: 0 }, true)
+    bot.body.setRotation({ x: 0, y: 0, z: Math.sin(a), w: Math.cos(a) }, true)
+    bot.body.setLinvel({ x: 3, y: 0, z: 0 }, true)
+    run(sim, 110)
+    assert.ok(Math.abs(bot.normal.y) > .9, roll + ' degrees left it at ' + bot.normal.y)
+    assert.ok(bot.immobilized < 60)
+    sim.world.free()
+  }
+})
+
 test('team fights spare allies unless friendly fire is on, and a whole team wins', () => {
   const crew: Entry[] = ['Buzzsaw', 'Roller', 'Chopper', 'Bulwark'].map((model, i) => ({ model: model as Model, team: i % 2 }))
   for (const friendly of [false, true]) {

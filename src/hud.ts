@@ -246,7 +246,8 @@ function fightHud(match: Combat, view: View) {
     write(id + 'parts', weapon + (innerWidth < 680 ? '\n' : '  ·  ') + 'Armor ' + armor + '/2  ·  Wheels ' + tires + '/' + bot.tires.length)
     if (!bot.out && bot.immobilized >= 45) {
       const remaining = Math.ceil((match.countOut - bot.immobilized) / 60)
-      counters.push(label(bot, i) + ' · Out in ' + remaining)
+      const hint = i === local && bot.canRight ? compact.matches ? ' · Tap Right to flip back' : ' · Press Q to flip back' : ''
+      counters.push(label(bot, i) + ' · Out in ' + remaining + hint)
     }
   }
   const me = match.robots[local]

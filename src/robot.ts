@@ -249,6 +249,13 @@ export class Robot {
       const sign = this.forward.z * this.normal.x - this.forward.x * this.normal.z < 0 ? -1 : 1
       this.body.applyTorqueImpulse(this.impulse.copy(this.forward).multiplyScalar(81 * sign), true)
     }
+    if (this.model === 'Cyclone' && this.omega > 0) {
+      // The heavy spinning ring settles flat instead of rolling on its rim.
+      const tilt = this.impulse.set(-this.normal.z, 0, this.normal.x).multiplyScalar(this.normal.y < 0 ? -1 : 1)
+      const spin = this.body.angvel()
+      tilt.multiplyScalar(260).sub({ x: spin.x * 24, y: 0, z: spin.z * 24 } as Vector3)
+      this.body.applyTorqueImpulse(tilt.multiplyScalar(STEP * this.omega / max), true)
+    }
     if (this.model === 'Roller' && this.grounded && this.omega > 0) {
       const gyro = this.spec.inertia * this.omega * this.body.angvel().y
       // Limit the amplified precession as soon as the inside tire lifts.

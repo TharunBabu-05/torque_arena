@@ -202,7 +202,6 @@ export class Room {
         if (this.finished && known.slot >= 0) link.send(this.report(known))
         return
       }
-      if (packet.token) return refuse('Your seat in this room has expired. Join again with the code.')
       if (!validProfile(packet.profile)) return refuse('This room uses a different game version. Refresh the page and try again.')
       if (this.members.filter(m => !m.left).length >= MAX_DRIVERS) return refuse('Room full. Eight drivers are connected.')
       seat = this.member(packet.profile, link)
@@ -217,11 +216,11 @@ export class Room {
 
   private missing(seat: Member) {
     if (seat.left || this.closed || seat.lost) return
-    // Outside a fight there is nothing to hold a seat for.
-    if (!this.sim || seat.slot < 0 || this.finished) return this.drop(seat)
+    // Leaving on purpose sends a message, so this is a network problem.
     seat.lost = performance.now()
     seat.away = true
-    this.events.notice(seat.name + ' lost connection. Autopilot is driving.')
+    seat.ready = false
+    this.events.notice(seat.name + ' lost connection. ' + (this.sim && seat.slot >= 0 && !this.finished ? 'Autopilot is driving.' : 'Holding the seat.'))
     this.broadcast()
   }
 
@@ -296,9 +295,11 @@ export class Room {
       this.seats = data.seats.map(s => ({ ...s, name: tidy(s.name, 16) || 'Driver' }))
       this.you = data.you
       this.running = data.running
+      // Late arrivals change the seats during a fight without ending it. A
+      // new token means the old seat expired, and its robot with it.
+      const kept = !this.token || this.token === data.token
       if (typeof data.token === 'string') this.token = data.token
-      // Late arrivals change the seats during a fight without ending it.
-      if (data.running && this.sim) return
+      if (data.running && this.sim && kept) return
       this.sim = undefined
       this.events.lobby()
     }
@@ -422,8 +423,7 @@ export class Room {
   lobby() {
     if (!this.host) return
     this.sim = undefined
-    for (const m of this.members.filter(m => m.lost)) this.drop(m)
-    this.members.forEach(m => Object.assign(m, { ready: !m.link, waiting: false, away: false, slot: -1, drive: neutral, sequence: 0, applied: 0 }))
+    this.members.forEach(m => Object.assign(m, { ready: !m.link, waiting: false, slot: -1, drive: neutral, sequence: 0, applied: 0 }))
     this.broadcast()
   }
 
