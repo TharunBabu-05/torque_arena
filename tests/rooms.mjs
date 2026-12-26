@@ -262,6 +262,13 @@ try {
   await host.screenshot({ path: '.validation/online-result.png' })
   log('Same final scores on every screen: ' + tables[0].join('  '))
 
+  for (const p of playing) {
+    const stats = await p.evaluate(() => JSON.parse(localStorage.getItem('torque-career')))
+    assert.equal(stats.friends.played, 1)
+    assert.equal(stats.computer.played, 0)
+    assert.equal(stats.friends.wins, Number(/victory/i.test(await text(p, '#outcome'))))
+  }
+  log('One Friends result per driver including the reconnected guest')
   await host.click('#rematch')
   const second = [...playing, extra]
   await Promise.all(second.map(p => p.waitForSelector('#lobby:visible')))
@@ -284,7 +291,10 @@ try {
   log('Second round: new arena and teams, the late driver has a robot')
 
   // Everyone but the host leaves; the last team standing wins by forfeit.
-  await Promise.all(second.slice(1).map(async p => { await p.click('#pause'); await p.click('#change') }))
+  await Promise.all(second.slice(1).map(p => p.click('#pause')))
+  // When the last opponent leaves, the result replaces the pause menu on
+  // surviving teammates. Both buttons leave the room in that state.
+  await Promise.all(second.slice(1).map(p => p.click('#menu[open] #change, #result[open] #choose')))
   await host.waitForSelector('#result[open]')
   assert.match(await text(host, '#reason'), /Forfeit/)
   assert.ok(await guest.isVisible('#selection'))

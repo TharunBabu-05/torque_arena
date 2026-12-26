@@ -1,14 +1,24 @@
 # Torque Arena
 
-**[Play Torque Arena on AWS](https://torque-arena.amplify.app/)** · [GitHub Pages](https://tharunbabu-05.github.io/torque_arena/) · [Download the 0.9.0 ZIP](https://tharunbabu-05.github.io/torque_arena/downloads/torque-arena-0.9.0.zip)
+**[Play Torque Arena on AWS](https://torque-arena.amplify.app/)** · [GitHub Pages](https://tharunbabu-05.github.io/torque_arena/) · [Download the 0.10.0 ZIP](https://tharunbabu-05.github.io/torque_arena/downloads/torque-arena-0.10.0.zip)
 
-Build a battle robot, charge its power and fight up to seven friends in the browser. Stage 9 adds **Orbital Relay**, **Tidal Mill** and **Moving hill**. Pick one of ten robots, customize it in the workshop and choose from eight arenas and five modes.
+Build a battle robot, charge its power and fight up to seven friends in the browser. Stage 10 adds optional player accounts, career records and a private garage for all ten robots. Every arena now measures **40 m × 40 m**, up from 28 m × 28 m. Group fights start on a wider circle and duels still start close together.
 
-For a quick game, press **Arena → Tidal Mill**, open match settings above **Start fight**, and select **Moving hill**. Follow the ring and hold the brake to resist the belts. In a room, the host sets the mode and arena. Refresh old game tabs before joining a Stage 9 room.
+For a quick game, press **Arena → Tidal Mill**, open match settings above **Start fight**, and select **Moving hill**. Follow the ring and hold the brake to resist the belts. In a room, the host sets the mode and arena. Refresh old game tabs before joining a Stage 10 room.
 
-Every arena measures 28 m × 28 m. Fight friends online, fight up to seven computer drivers, or take the untimed free drive.
+## Save a career
+
+1. On [AWS](https://torque-arena.amplify.app/), open **Profile → Sign in → Create account**. Choose a driver name, enter an email address and a password, then follow the verification link and sign in. Use **Forgot password?** with your email address to request a reset link.
+2. Open **Profile → My bots**. Choose any robot to equip it and open the workshop. Use **Copy guest designs to empty slots** to bring over existing designs in this browser without replacing saved account designs.
+3. Select **Career** to see wins, matches, win rate, knockouts and the last six results. **Computer** covers solo fights and rooms with one human. **Friends** covers any match that starts with two or more human players, including mixed rooms with computer drivers. A winning team gives every remaining teammate a win. Draws count as played. Free drive, replays and exiting before the result do not add matches.
+
+Records begin with Stage 10. Guest play stays available and keeps a separate local record. The GitHub Pages site, downloadable ZIP and default local build use guest saves. To use cloud saves, play on AWS. Sign in before a match to record it on your account. Guest results stay on that device.
+
+The cloud saves your driver name, equipped model, designs and fight history. **Account → Sync now** loads the latest saved career and garage. Offline edits made during an active session queue locally and retry after reconnecting. Let one device finish saving before editing from another. Controls, arena, audio, graphics and match settings remain on the device. Other players see the driver name and selected bot in a room. Email stays with the account service. Results come from the game client and are intended for personal records and friendly competition.
 
 ![Eight robots fighting in Molten Foundry](docs/fight.png)
+
+![An example career showing one computer match and one win against friends](docs/career.png)
 
 ## Play on a phone
 
@@ -184,13 +194,13 @@ Send friends [the play link](https://torque-arena.amplify.app/) for solo play or
 
 ### Update AWS Amplify
 
-The [Amplify Gen 3 configuration](amplify.jsonc) serves a static build. The host browser simulates the fight and PeerJS connects the drivers. Pushing to GitHub and uploading the AWS build are separate operations.
+The [Amplify Gen 3 configuration](amplify.jsonc) enables verified email sign-in. [Database migrations](migrations/) set up private garages, match records and a view of career totals. Row policies use the authenticated player ID. The host browser runs the match and PeerJS connects the drivers. Pushing to GitHub and deploying to AWS are separate operations.
 
-After the checks below, run `aws amplifygen3 deploy --prebuilt releases/torque-arena-0.9.0.zip -e preview` with the project’s AWS credentials. Test the printed preview URL, including joining an invite in a second browser. To release that same build after verification, run `aws amplifygen3 deploy --prebuilt releases/torque-arena-0.9.0.zip -e production`.
+Run `aws amplifygen3 deploy --app torque-arena -e preview` after local checks. Amplify builds the game with the environment's backend URL and publishable key. Use the printed preview URL to test sign-in, a second driver, a cross-device save and an invite. After testing and approval, run `aws amplifygen3 deploy --app torque-arena -e production`. Each environment has separate accounts and data. Keep credentials out of Vite and add each database change as a new migration.
 
 ### Update the GitHub Pages site
 
-Run the checks below before publishing. `npm.cmd run release` creates a clean production build and verifies every file in `releases/torque-arena-0.9.0.zip`. The same archive is available under `dist/downloads` for local preview.
+Run the checks below before publishing. `npm.cmd run release` creates a clean guest build and verifies every file in `releases/torque-arena-0.10.0.zip`. The same archive is available under `dist/downloads` for local preview.
 
 With push access to this repository, run `npm.cmd run pages` to publish the verified contents and ZIP to the `gh-pages` branch of `origin`. The site serves [the root of that branch](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site). Changes to `main` alone leave the live game unchanged.
 
@@ -219,7 +229,7 @@ npm.cmd run test:rooms
 npm.cmd run test:simulate -- --all
 ```
 
-`npm.cmd test` covers physics, combat, the ten powers, arena floors, the five modes, host rules and invalid network packets. The browser suites use installed Chrome.
+`npm.cmd test` covers physics, combat, the ten powers, arena floors, careers, the five modes, host rules and invalid network packets. The browser suites use installed Chrome.
 
 - **browser** checks a full fight, replay, sound output, keyboard, simulated gamepad and touch.
 - **desktop** checks the mouse camera, galleries, workshop, match settings and an eight-robot fight.

@@ -1,6 +1,8 @@
-// Every arena is a 28 m square. The layouts below are shared by traction,
+// Every arena is a 40 m square. The layouts below are shared by traction,
 // damage, the computer drivers, sound, the overhead map and the renderer.
-export const HALF = 14
+export const HALF = 20
+export const GRID_RADIUS = 14.5
+const hammerX = HALF - 1.45
 
 export const venues = ['Steel Box', 'Garden Yard', 'Molten Foundry', 'Frost Dock', 'Neon Circuit', 'Scrap Canyon',
   'Orbital Relay', 'Tidal Mill'] as const
@@ -33,7 +35,8 @@ export const layouts: Record<Venue, Layout> = {
       { kind: 'saw', x: -7.6, z: 2.6, offset: 0 }, { kind: 'saw', x: 7.6, z: -2.6, offset: 150 },
       { kind: 'saw', x: -2.9, z: -8, offset: 75 }, { kind: 'saw', x: 2.9, z: 8, offset: 225 },
       { kind: 'fire', x: -4.4, z: -4.4, offset: 60 }, { kind: 'fire', x: 4.4, z: 4.4, offset: 210 },
-      { kind: 'hammer', x: -12.55, z: -4.4, offset: 100 }, { kind: 'hammer', x: 12.55, z: 4.4, offset: 250 },
+      { kind: 'hammer', x: -hammerX, z: -4.4, offset: 100 }, { kind: 'hammer', x: hammerX, z: 4.4, offset: 250 },
+      ...around(16.6, 32, (x, z, _yaw, i) => ({ kind: 'saw' as const, x, z, offset: i * 75 })),
     ],
   },
   'Garden Yard': {
@@ -41,43 +44,46 @@ export const layouts: Record<Venue, Layout> = {
     zones: [
       zone('water', 6.4, 0, 2.9, 6.4), zone('water', -6.4, 0, 2.9, 6.4), zone('water', 0, 0, 4.6, 1.5),
       zone('water', 5, 10.2, 2.4, 1.2), zone('water', -5, -10.2, 2.4, 1.2),
+      ...around(16.5, 22.5, (x, z) => zone('water', x, z, 2.3, 2.3)),
     ],
   },
   'Molten Foundry': {
     slug: 'foundry', note: 'Lava burns, crucibles give cover', color: '#ff6a1f',
-    zones: [...around(6.5, 45, (x, z) => zone('lava', x, z, 1.75)), ...around(16.4, 45, (x, z) => zone('lava', x, z, 1.7))],
-    solids: around(8, 67.5, (x, z) => solid('drum', x, z, .78, .78, 1.7)),
+    zones: [...around(6.5, 45, (x, z) => zone('lava', x, z, 1.75)), ...around(22.6, 45, (x, z) => zone('lava', x, z, 2.1))],
+    solids: [8, 16].flatMap(r => around(r, 67.5, (x, z) => solid('drum', x, z, .78, .78, 1.7))),
     traps: around(8, 22.5, (x, z, _yaw, i) => ({ kind: 'fire', x, z, offset: i * 75 })),
   },
   'Frost Dock': {
     slug: 'frost', note: 'Black ice kills your grip', color: '#7fd8ff',
-    zones: [zone('ice', 0, 0, 4.6, 3.4), ...around(8.6, 67.5, (x, z) => zone('ice', x, z, 2.5))],
+    zones: [zone('ice', 0, 0, 4.6, 3.4), ...around(11.8, 67.5, (x, z) => zone('ice', x, z, 3.25)),
+      ...around(22, 45, (x, z) => zone('ice', x, z, 2.5))],
     solids: around(6.4, 22.5, (x, z, yaw) => solid('box', x, z, 1.05, .5, 1.15, yaw)),
-    traps: [{ kind: 'hammer', x: -12.55, z: 4.4, offset: 0 }, { kind: 'hammer', x: 12.55, z: -4.4, offset: 150 }],
+    traps: [{ kind: 'hammer', x: -hammerX, z: 4.4, offset: 0 }, { kind: 'hammer', x: hammerX, z: -4.4, offset: 150 }],
   },
   'Neon Circuit': {
     slug: 'neon', note: 'Boost pads and live bumpers', color: '#d65bff', traps: [],
     zones: [...around(8, 67.5, (x, z, yaw) => zone('boost', x, z, .95, 1.6, yaw + Math.PI / 2)),
-      ...around(16.2, 45, (x, z, yaw) => zone('boost', x, z, .95, 1.6, yaw))],
-    solids: around(6, 45, (x, z) => solid('drum', x, z, .62, .62, .95, 0, 1.5)),
+      ...around(22, 45, (x, z, yaw) => zone('boost', x, z, 1.3, 2.3, yaw))],
+    solids: [6, 16].flatMap(r => around(r, r === 6 ? 45 : 22.5, (x, z) => solid('drum', x, z, .62, .62, .95, 0, 1.5))),
   },
   'Scrap Canyon': {
     slug: 'scrap', note: 'Deep sand and stacked containers', color: '#e9a55a',
-    zones: around(8.6, 67.5, (x, z) => zone('sand', x, z, 2.4)),
+    zones: around(11.6, 67.5, (x, z) => zone('sand', x, z, 3.5)),
     solids: [...around(6.7, 22.5, (x, z, yaw) => solid('box', x, z, 1.3, .58, 1.3, yaw + .5)),
-      ...around(16.6, 45, (x, z) => solid('drum', x, z, .95, .95, 1.2))],
-    traps: [{ kind: 'hammer', x: -12.55, z: -4.4, offset: 60 }, { kind: 'hammer', x: 12.55, z: 4.4, offset: 210 }],
+      ...around(22.2, 45, (x, z) => solid('drum', x, z, .95, .95, 1.2))],
+    traps: [{ kind: 'hammer', x: -hammerX, z: -4.4, offset: 60 }, { kind: 'hammer', x: hammerX, z: 4.4, offset: 210 }],
   },
   'Orbital Relay': {
     slug: 'orbital', note: 'Cyan pads triple power charging', color: '#45eaff', traps: [],
-    zones: around(7.2, 45, (x, z) => zone('charge', x, z, 1.75)),
+    zones: [...around(7.2, 45, (x, z) => zone('charge', x, z, 1.75)),
+      ...around(16.5, 67.5, (x, z) => zone('charge', x, z, 1.95))],
     solids: around(8.4, 22.5, (x, z, yaw) => solid('box', x, z, 1.12, .46, 1.28, yaw)),
   },
   'Tidal Mill': {
     slug: 'tidal', note: 'Moving belts carry you sideways', color: '#42ecc2',
-    zones: around(7.35, 0, (x, z, yaw) => zone('belt', x, z, 1.12, 3.8, yaw + Math.PI / 2)),
+    zones: around(10, 0, (x, z, yaw) => zone('belt', x, z, 1.38, 5.6, yaw + Math.PI / 2)),
     solids: around(6.35, 45, (x, z) => solid('drum', x, z, .83, .83, 1.17, 0, .55)),
-    traps: around(11, 22.5, (x, z, _yaw, i) => ({ kind: 'saw', x, z, offset: i * 75 })),
+    traps: around(16.2, 22.5, (x, z, _yaw, i) => ({ kind: 'saw', x, z, offset: i * 75 })),
   },
 }
 
@@ -109,6 +115,6 @@ export function clearance(s: Solid, x: number, z: number) {
 const bearings = [0, Math.PI, -Math.PI / 2, Math.PI / 2, Math.PI / 4, -Math.PI * 3 / 4, -Math.PI / 4, Math.PI * 3 / 4]
 // Drivers start on a circle facing the center. A duel starts closer together.
 export function spawn(index: number, count: number) {
-  const yaw = bearings[index % 8], radius = count === 2 ? 5.1 : 10
+  const yaw = bearings[index % 8], radius = count === 2 ? 5.1 : GRID_RADIUS
   return { x: radius * Math.sin(yaw), z: radius * Math.cos(yaw), yaw }
 }

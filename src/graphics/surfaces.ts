@@ -131,9 +131,9 @@ export function drift(root: T.Group, clock: T.IUniform<number>, color: number, a
       uniform float time,size; uniform vec3 wind;
       varying float fade;
       void main(){
-        vec3 p=seed.xyz*vec3(36.,9.,36.)+wind*time*(.6+.8*seed.w);
+        vec3 p=seed.xyz*vec3(44.,9.,44.)+wind*time*(.6+.8*seed.w);
         p.xz+=vec2(sin(time*.9+seed.w*40.),cos(time*.7+seed.w*31.))*.4;
-        p=mod(p,vec3(36.,9.,36.))-vec3(18.,0.,18.);
+        p=mod(p,vec3(44.,9.,44.))-vec3(22.,0.,22.);
         vec4 eye=viewMatrix*vec4(p,1.);
         gl_Position=projectionMatrix*eye;
         gl_PointSize=min(9.,size*(.5+seed.w)*300./max(.5,-eye.z));

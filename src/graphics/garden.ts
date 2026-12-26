@@ -125,7 +125,7 @@ function grove(root: T.Group, clock: T.IUniform<number>) {
       }
     }
     for (let i=0;i<[110,180,230,280][quality];i++) {
-      const loc = p(rand()*30-15,.85+rand()*.62,-HALF-.75-rand()*.9)
+      const loc = p((rand()*2-1)*HALF,.85+rand()*.62,-HALF-.75-rand()*.9)
       foliage(loc.x,loc.y,loc.z,.75+rand()*.8)
       m.position.copy(loc)
       m.position.y+=.3
@@ -240,7 +240,7 @@ export class Garden {
           #include <colorspace_fragment>
         }`,
     })
-    const surface = panel(this.root,water,20,25,0,.039,0)
+    const surface = panel(this.root,water,HALF*2,HALF*2,0,.039,0)
     surface.rotation.x=-Math.PI/2
     surface.renderOrder=1
   }

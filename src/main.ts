@@ -7,6 +7,10 @@ import './garage.css'
 import './final.css'
 import './mobile.css'
 import './drivers.css'
+import './account.css'
+import { Player } from './player'
+import { completed } from './career'
+import { accountPanel } from './account'
 import { Garage } from './garage'
 import { Lobby } from './net/lobby'
 import { ticker } from './net/ticker'
@@ -28,7 +32,9 @@ const result = document.querySelector<HTMLDialogElement>('#result')!
 
 async function start() {
   element('loading-status').textContent = 'Loading ' + profile.venue
+  const player = new Player()
   await Promise.all([
+    player.start(),
     RAPIER.init(),
     loadSurfaces(profile.venue),
     document.fonts.load('800 31px Oxanium'),
@@ -115,7 +121,9 @@ async function start() {
     previous = performance.now()
   }
 
+  let recorded = false
   function reset(announce = true) {
+    recorded = false
     reel = new Highlights()
     sim.reset()
     view.reset(sim)
@@ -202,6 +210,10 @@ async function start() {
     load('setup')
   }
   element('cancel-transition').onclick = () => transition.close()
+  accountPanel(player, (customize = false) => {
+    load('setup')
+    if (customize) garage.open(0)
+  })
   element('venues').onclick = () => pickArena(profile.venue, venue => void selectArena(venue))
   element('p-pick').onclick = () => pickRobot(profile.model, model => { profile.model = model; save(); load('setup') })
   element('b-pick').onclick = () => pickRobot(profile.rival, model => { profile.rival = model; save(); load('setup') })
@@ -266,7 +278,7 @@ async function start() {
       if (action === 'pause' || action === 'fight') endReplay()
       return
     }
-    if (transition.open || mixer.open || document.querySelector('#room[open], #quality[open], #maps[open], #robots[open], #rules[open]')) return
+    if (transition.open || mixer.open || document.querySelector('#account[open], #room[open], #quality[open], #maps[open], #robots[open], #rules[open]')) return
     if (garage.active) return garage.control(action)
     if (result.open) {
       if (lobby.playing) {
@@ -373,6 +385,11 @@ async function start() {
 
   function finish() {
     if (result.open || !sim.combat?.result) return
+    if (!recorded) {
+      recorded = true
+      const fight = completed(sim.combat, sim.localIndex)
+      if (fight) player.record(fight)
+    }
     stopClock?.()
     stopClock = undefined
     input.release()

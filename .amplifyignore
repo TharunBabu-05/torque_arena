@@ -1,0 +1,7 @@
+.claude/
+.secrets/
+.validation/
+docs/
+releases/
+*.log
+.env*

@@ -4,3 +4,6 @@ releases/
 .validation/
 *.log
 .DS_Store
+
+.secrets/
+/amplify.local.json

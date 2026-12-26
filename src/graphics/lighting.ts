@@ -23,10 +23,10 @@ export class Lighting {
     renderer.toneMappingExposure = .96
     if (quality < 2) {
       const key = new T.DirectionalLight(keyTint, keyPower)
-      key.position.copy(keyDirection).multiplyScalar(-16)
+      key.position.copy(keyDirection).multiplyScalar(-32)
       key.castShadow = quality > 0
       key.shadow.mapSize.setScalar(innerWidth*devicePixelRatio < 640 ? 512 : innerWidth < 900 ? 1024 : 2048)
-      Object.assign(key.shadow.camera, {left:-18,right:18,top:16,bottom:-16,near:.1,far:40})
+      Object.assign(key.shadow.camera, {left:-29,right:29,top:27,bottom:-27,near:.1,far:70})
       key.shadow.normalBias = .009
       key.shadow.bias = -.00018
       key.shadow.radius = 2.5
@@ -38,7 +38,7 @@ export class Lighting {
     const original = T.ShaderChunk.lights_fragment_begin
     const ultra = quality === 3
     this.csm = new CSM({
-      camera, parent: scene, cascades: ultra ? 3 : 2, maxFar: 48,
+      camera, parent: scene, cascades: ultra ? 3 : 2, maxFar: 70,
       shadowMapSize: ultra ? 2048 : 1024, lightDirection: keyDirection,
       lightIntensity: keyPower, lightMargin: 14, lightFar: 110, shadowBias: -.000048,
       mode: 'custom', customSplitsCallback: (count,_near,far,splits) => {
@@ -63,7 +63,7 @@ export class Lighting {
     const target = new T.WebGLCubeRenderTarget(ultra ? 256 : 128, {
       generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter, type: T.HalfFloatType,
     })
-    this.capture = new T.CubeCamera(.12, 46, target)
+    this.capture = new T.CubeCamera(.12, 68, target)
     this.capture.position.y = 1.1
   }
 

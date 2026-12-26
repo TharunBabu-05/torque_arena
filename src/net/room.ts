@@ -8,7 +8,7 @@ import { impactsSince, Replica, snapshot, type Frame } from './state.ts'
 import { decode, encode } from './codec.ts'
 import { flag, tidy, validDrive, validLineup, validProfile, validSeats, type Profile, type Seat } from './packets.ts'
 
-const PROTOCOL = 9
+const PROTOCOL = 10
 // Keep the discovery address stable so old tabs receive the version warning.
 const prefix = 'torque-v8-'
 const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'

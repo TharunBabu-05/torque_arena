@@ -178,6 +178,7 @@ export class Lobby {
   }
 
   private open(message = 'Create a room and share its code. Up to eight drivers can join.') {
+    nickname.value = profile.name
     el('connect').hidden = false
     el('lobby').hidden = ready.hidden = true
     panel.classList.remove('wide')

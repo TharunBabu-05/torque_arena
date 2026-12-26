@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { HALF, layouts, type Solid } from '../venue'
+import { GRID_RADIUS, HALF, layouts, type Solid } from '../venue'
 import { arenaReflections, art, quality } from './finish'
 import { batch, box, drawing, emblem, flare, lit, paint, panel, randomSource, texture } from './parts'
 import { drift, surfaces } from './surfaces'
@@ -118,19 +118,19 @@ function court(ctx: Ink, main: string, accent: string, wear: number) {
   const random = randomSource(82)
   for (let i = 0; i < 4; i++) {
     ctx.fillStyle = main
-    ctx.fillRect(-12.9, -13.15, 25.8, .1)
-    for (let n = -20; n <= 20; n++) {
+    ctx.fillRect(1.1 - HALF, .85 - HALF, WIDE - 2.2, .1)
+    for (let n = -29; n <= 29; n++) {
       ctx.save()
-      ctx.translate(n * .62, -13.62)
+      ctx.translate(n * .62, .38 - HALF)
       ctx.transform(1, 0, -.7, 1, 0, 0)
       ctx.fillRect(0, 0, .32, .34)
       ctx.restore()
     }
     ctx.fillStyle = accent
     for (const s of [-1, 1]) {
-      ctx.fillRect(s * 1.1, 9.1, .08, 1.9)
-      ctx.fillRect(s * 1.1, 9.1, -s * .6, .08)
-      ctx.fillRect(s * 1.1, 10.92, -s * .6, .08)
+      ctx.fillRect(s * 1.1, GRID_RADIUS - .9, .08, 1.9)
+      ctx.fillRect(s * 1.1, GRID_RADIUS - .9, -s * .6, .08)
+      ctx.fillRect(s * 1.1, GRID_RADIUS + .92, -s * .6, .08)
     }
     ctx.lineWidth = .16
     ctx.strokeStyle = main
@@ -222,7 +222,7 @@ function foundry(root: T.Group, solids: Solid[]) {
   ground(root, tile, 7, ctx => court(ctx, '#ff9a1f', '#f3dcc0', 26000), ctx => {
     for (const z of layouts['Molten Foundry'].zones) pool(ctx, z.x, z.z, z.rx * 2.3, z.rz * 2.3, '#c8430a')
     for (let i = 0; i < 4; i++) {
-      for (const x of [-7, 0, 7]) pool(ctx, x, 13.4, 2.6, 4.6, '#8c3509')
+      for (const x of [-7, 0, 7]) pool(ctx, x, HALF - .6, 2.6, 4.6, '#8c3509')
       ctx.rotate(Math.PI / 2)
     }
   }, .34, .66, .7)
@@ -250,12 +250,12 @@ function foundry(root: T.Group, solids: Solid[]) {
   for (let x = 20; x < 256; x += 44) mouth.fillRect(x, 0, 13, 256)
   const furnace = new T.MeshBasicMaterial({ map: texture(mouth) })
   sides(root, (side, wall) => {
-    panel(side, masonry, 34, 9, 0, 4.5, -2.2)
+    panel(side, masonry, WIDE + 6, 9, 0, 4.5, -2.2)
     box(side, iron, WIDE, .6, .36, 0, .3, -.18)
-    for (let i = -3; i <= 3; i++) panel(side, stripes, 3.9, .24, i * 4, .3, .006)
+    for (let i = -4; i <= 4; i++) panel(side, stripes, WIDE / 9 - .1, .24, i * WIDE / 9, .3, .006)
     box(side, steel, WIDE, .09, .4, 0, .64, -.18)
     for (const y of [1.02, 1.36]) pipe(side, steel, .035, WIDE, 0, y, -.18)
-    for (let i = -6; i <= 6; i++) {
+    for (let i = -8; i <= 8; i++) {
       const x = i * 2.32
       box(side, iron, .1, .8, .1, x, 1, -.18)
       if (i % 2) continue
@@ -266,7 +266,7 @@ function foundry(root: T.Group, solids: Solid[]) {
       box(side, amber, .12, .5, .05, x, 2.5, -1.12)
       flare(side, 0xff9a3c, .55, x, 2.5, -1.02, 1.2, 1.9)
     }
-    for (const x of [-9.3, -4.65, 4.65, 9.3]) {
+    for (const x of [-13.95, -9.3, -4.65, 4.65, 9.3, 13.95]) {
       box(side, iron, 2.8, 2.7, .4, x, 1.62, -1.98)
       panel(side, furnace, 2, 1.75, x, 1.6, -1.77)
       for (const s of [-1, 1]) box(side, dark, .28, 2.2, .3, x + s * 1.18, 1.6, -1.72)
@@ -274,11 +274,11 @@ function foundry(root: T.Group, solids: Solid[]) {
       flare(side, 0xff5b10, .85, x, 1.4, -1.45, 5.2, 4.2)
     }
     for (const [y, r] of [[4.4, .22], [5.05, .13], [5.5, .3]]) {
-      pipe(side, y < 5 ? steel : iron, r, 32, 0, y, -1.75)
-      for (let i = -5; i <= 5; i++) pipe(side, iron, r + .05, .16, i * 2.9 + .9, y, -1.75)
+      pipe(side, y < 5 ? steel : iron, r, WIDE + 4, 0, y, -1.75)
+      for (let i = -7; i <= 7; i++) pipe(side, iron, r + .05, .16, i * 2.9 + .9, y, -1.75)
     }
-    box(side, iron, 32, .5, .55, 0, 6.6, -1.1)
-    for (let i = -5; i <= 5; i++) {
+    box(side, iron, WIDE + 4, .5, .55, 0, 6.6, -1.1)
+    for (let i = -7; i <= 7; i++) {
       const x = i * 2.6 + .7, length = 1 + random() * 1.5
       box(side, steel, .035, length, .035, x, 6.3 - length / 2, -1)
       const hook = new T.Mesh(hoop, steel)
@@ -356,7 +356,7 @@ function dock(root: T.Group, solids: Solid[]) {
     }
   }, ctx => {
     for (let i = 0; i < 4; i++) {
-      for (const x of [-9, 0, 9]) pool(ctx, x, 13, 3.4, 5.4, x ? '#3c5c70' : '#6b4a22')
+      for (const x of [-9, 0, 9]) pool(ctx, x, HALF - 1, 3.4, 5.4, x ? '#3c5c70' : '#6b4a22')
       ctx.rotate(Math.PI / 2)
     }
   }, .08, .82, .28)
@@ -368,15 +368,15 @@ function dock(root: T.Group, solids: Solid[]) {
   const title = sign('FROST DOCK', '#0d2230', '#eaf8ff', '#ff7b2e')
   sides(root, (side, wall) => {
     // Concrete road barriers carry a continuous cap of snow.
-    for (let i = -4; i <= 4; i++) {
+    for (let i = -6; i <= 6; i++) {
       const x = i * 3.12
       box(side, concrete, 3.02, .34, .6, x, .17, -.3)
       box(side, concrete, 3.02, .5, .3, x, .56, -.3)
       box(side, snow, 3.0, .09, .36, x, .84, -.3, .04)
       box(side, orange, .5, .16, .02, x, .6, -.142)
     }
-    box(side, snow, 34, .22, 1.2, 0, .1, -1.3)
-    for (let level = 0; level < 3; level++) for (let i = -3; i <= 3; i++) {
+    box(side, snow, WIDE + 6, .22, 1.2, 0, .1, -1.3)
+    for (let level = 0; level < 3; level++) for (let i = -4; i <= 4; i++) {
       if (level === 2 && random() < .55 || level === 1 && random() < .16) continue
       const x = i * 4.7 + (level % 2) * .7, z = -3.2 - level * .12
       box(side, boxes[Math.floor(random() * 4)], 4.5, 2, 2.1, x, 1 + level * 2.03, z)
@@ -451,7 +451,7 @@ function circuit(root: T.Group, solids: Solid[]) {
     // Racing lines link the pads, and circuit traces run to the walls.
     trace(cyan, .07, () => ctx.arc(0, 0, 8, 0, 6.29))
     trace(pink, .06, () => ctx.arc(0, 0, 3.4, 0, 6.29))
-    trace(violet, .05, () => ctx.rect(-12.9, -12.9, 25.8, 25.8))
+    trace(violet, .05, () => ctx.rect(1.1 - HALF, 1.1 - HALF, WIDE - 2.2, WIDE - 2.2))
     for (let i = 0; i < 4; i++) {
       for (const s of [-1, 1]) trace(s > 0 ? pink : cyan, .045, () => {
         ctx.moveTo(s * .7, 3.6)
@@ -459,10 +459,10 @@ function circuit(root: T.Group, solids: Solid[]) {
         ctx.lineTo(s * 2.6, 7.3)
         ctx.lineTo(s * 2.6, 10.2)
         ctx.lineTo(s * 4.4, 12)
-        ctx.lineTo(s * 4.4, 12.9)
+        ctx.lineTo(s * 4.4, HALF - 1.1)
       })
-      pool(ctx, -7, 13.6, 6, 3.6, '#5c1650')
-      pool(ctx, 7, 13.6, 6, 3.6, '#0d4a63')
+      pool(ctx, -7, HALF - .4, 6, 3.6, '#5c1650')
+      pool(ctx, 7, HALF - .4, 6, 3.6, '#0d4a63')
       ctx.rotate(Math.PI / 2)
     }
     for (const s of solids) pool(ctx, s.x, s.z, 2, 2, '#6d2bb0')
@@ -510,7 +510,7 @@ function circuit(root: T.Group, solids: Solid[]) {
     box(side, tubes[0], WIDE, .035, .03, 0, .6, .01)
     box(side, tubes[1], WIDE, .035, .03, 0, .14, .01)
     for (const y of [.14, .6]) for (const x of [-7, 7]) flare(side, y > .3 ? 0x21e6ff : 0xff3dc8, .5, x, y, .05, 15, .5)
-    for (let i = -4; i <= 4; i++) {
+    for (let i = -6; i <= 6; i++) {
       const x = i * 3.4
       box(side, shell, .32, 5.4, .4, x, 2.7, -.75)
       box(side, tubes[(i + 8 + wall) % 3], .06, 4.4, .04, x, 2.9, -.53)
@@ -590,7 +590,7 @@ function canyon(root: T.Group, solids: Solid[]) {
     }
   }, ctx => {
     for (let i = 0; i < 4; i++) {
-      for (const x of [-8, 8]) pool(ctx, x, 13.4, 4, 3.4, '#4a2408')
+      for (const x of [-8, 8]) pool(ctx, x, HALF - .6, 4, 3.4, '#4a2408')
       ctx.rotate(Math.PI / 2)
     }
   }, .02, .95, .22)
@@ -620,7 +620,7 @@ function canyon(root: T.Group, solids: Solid[]) {
   const rock = new T.MeshStandardMaterial({ vertexColors: true, roughness: .97 })
   sides(root, (side, wall) => {
     // Half-buried tires and a guard rail of welded scrap.
-    for (let i = -10; i <= 10; i++) {
+    for (let i = -14; i <= 14; i++) {
       const tire = new T.Mesh(torus, rubber)
       tire.scale.set(.52, .52, .72)
       tire.position.set(i * 1.36, .2 + random() * .08, -.3)
@@ -629,12 +629,12 @@ function canyon(root: T.Group, solids: Solid[]) {
     }
     box(side, rust, WIDE, .2, .07, 0, .86, -.12)
     box(side, steel, WIDE, .09, .09, 0, 1.02, -.12)
-    for (let i = -5; i <= 5; i++) {
+    for (let i = -7; i <= 7; i++) {
       box(side, wood, .16, 1.5, .16, i * 2.75, .75, -.2)
       box(side, bulb, .1, .1, .1, i * 2.75, 1.56, -.2)
       flare(side, 0xffb050, .6, i * 2.75, 1.56, -.15, 1.1, 1.1)
     }
-    for (let level = 0; level < 2; level++) for (let i = -3; i <= 3; i++) {
+    for (let level = 0; level < 2; level++) for (let i = -4; i <= 4; i++) {
       if (level && random() < .5) continue
       const stack = box(side, boxes[Math.floor(random() * 4)], 4.4, 1.95, 2, i * 4.75 + random() * .5, .97 + level * 1.97, -3 - random() * .4)
       stack.rotation.y = random() * .16 - .08
@@ -712,13 +712,13 @@ function relay(root: T.Group, solids: Solid[]) {
       ctx.lineWidth = .045
       ctx.beginPath()
       ctx.moveTo(z.x, z.z)
-      ctx.lineTo(z.x * 2, z.z * 2)
-      ctx.lineTo(z.x * 2, Math.sign(z.z) * 14)
+      ctx.lineTo(z.x * 1.24, z.z * 1.24)
+      ctx.lineTo(z.x * 1.24, Math.sign(z.z) * HALF)
       ctx.stroke()
     }
   }, ctx => {
     for (const z of layouts['Orbital Relay'].zones) pool(ctx, z.x, z.z, 4, 4, '#0096d8')
-    for (const x of [-14, 14]) { pool(ctx, x, 0, 2, 15, '#365b96'); pool(ctx, 0, x, 15, 2, '#365b96') }
+    for (const x of [-HALF, HALF]) { pool(ctx, x, 0, 2, 15, '#365b96'); pool(ctx, 0, x, 15, 2, '#365b96') }
   }, .46, .41, .18, .45)
   const shell = paint(0xe6ebf3, .3), frame = paint(0x222b43), orange = paint(0xff5f20)
   const cyan = lit(0x53ecff), cells = lit(0x25418e), lamp = lit(0xff8c31), white = lit(0xe4faff)
@@ -728,7 +728,7 @@ function relay(root: T.Group, solids: Solid[]) {
     box(side, cyan, WIDE, .065, .06, 0, 1, .01)
     panel(side, title, 5.6, .79, 0, .56, .014)
     for (const dir of [-1, 1]) {
-      for (let i = 0; i < 6; i++) {
+      for (let i = 0; i < 9; i++) {
         const x = dir * (3.94 + i * 1.8)
         box(side, shell, 1.68, .72, .1, x, .53, .012, .05)
         box(side, frame, .58, .08, .06, x, .53, .07)
@@ -849,7 +849,7 @@ function mill(root: T.Group, solids: Solid[], rotors: T.Group[]) {
     pipe(side, cream, .036, WIDE, 0, .77, -.1)
     box(side, iron, 5.38, 1, .22, 0, .55, -.09)
     panel(side, title, 5.2, .73, 0, .63, .04)
-    for (let i = -7; i <= 7; i++) {
+    for (let i = -9; i <= 9; i++) {
       if (Math.abs(i) < 2) continue
       const x = i * 2
       can(side, teal, .17, 1.32, x, .66, -.18)

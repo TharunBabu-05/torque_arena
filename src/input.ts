@@ -39,7 +39,7 @@ export class Input {
     this.mouse()
     window.addEventListener('keydown', e => {
       if (e.ctrlKey || e.altKey || e.metaKey || typing(e)) return
-      if (document.querySelector('#room[open], #mixer[open], #quality[open], #transition[open], #maps[open], #robots[open], #rules[open]')) return
+      if (document.querySelector('#account[open], #room[open], #mixer[open], #quality[open], #transition[open], #maps[open], #robots[open], #rules[open]')) return
       if (document.querySelector('#game.setup') && !document.querySelector('dialog[open]')) {
         const select: Record<string, Action> = {
           KeyA: 'p-prev', KeyD: 'p-next', ArrowLeft: 'b-prev', ArrowRight: 'b-next', Enter: 'fight',

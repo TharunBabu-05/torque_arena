@@ -77,7 +77,7 @@ test('contact transfers momentum to loose crates, reset restores the layout', ()
 
 test('wall contains full speed impacts and allows reversing away', () => {
   const sim = new Simulation()
-  for (let i = 0; i < 210; i++) {
+  for (let i = 0; i < 300; i++) {
     run(sim, 1, { throttle: 1 })
     assert.ok(sim.bot.translation().z > -HALF + 0.65)
   }

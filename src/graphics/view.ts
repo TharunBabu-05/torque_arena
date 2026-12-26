@@ -90,7 +90,7 @@ export class View {
   private mood!: Mood
   private bounce?: T.Object3D
   private current?: Venue
-  readonly camera = new T.PerspectiveCamera(52, 1, 0.035, 90)
+  readonly camera = new T.PerspectiveCamera(52, 1, 0.035, 180)
   private localIndex = 0
   rival = 1
   private readonly models = new Map<string, Machine>()
@@ -313,14 +313,14 @@ export class View {
 
     if (this.mode === 3) {
       camera.fov = 44 + clamp((1-aspect)*53,0,33)
-      const a = .92 + orbit.yaw, r = 15.2 / clamp(orbit.zoom, .8, 2)
-      camera.position.set(clamp(Math.sin(a) * r, -13.3, 13.3), 8.2 * (1 + orbit.pitch * .6), clamp(Math.cos(a) * r, -13.3, 13.3))
+      const a = .92 + orbit.yaw, r = (HALF + 1.2) / clamp(orbit.zoom, .8, 2), edge = HALF - .7
+      camera.position.set(clamp(Math.sin(a) * r, -edge, edge), 10 * (1 + orbit.pitch * .6), clamp(Math.cos(a) * r, -edge, edge))
       this.target.copy(pos)
       if(this.machines.length>1) this.target.lerp(this.actors[this.rival].node.position,.31)
       camera.lookAt(this.target)
     } else if (this.mode === 2) {
       camera.fov = 52
-      const height = 33.5 / Math.min(aspect, 1) / Math.max(orbit.zoom, .9)
+      const height = (HALF + 2.6) / Math.tan(camera.fov * Math.PI / 360) / Math.min(aspect, 1) / Math.max(orbit.zoom, .9)
       const near = clamp((orbit.zoom - 1) * 1.4, 0, 1)
       camera.position.set(pos.x * near, height, pos.z * near)
       camera.rotation.set(-Math.PI / 2, orbit.yaw, 0, 'YXZ')

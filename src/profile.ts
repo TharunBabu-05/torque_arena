@@ -1,9 +1,9 @@
-import { isVenue, type Venue } from './venue'
-import { roster, type Entry, type Model } from './robot'
-import { randomLook, stock, validLook, type Look } from './looks'
-import { defaults, validRules, type Rules } from './rules'
+import { isVenue, type Venue } from './venue.ts'
+import { roster, type Entry, type Model } from './robot.ts'
+import { cleanLook, randomLook, stock, validLook, type Look } from './looks.ts'
+import { defaults, validRules, type Rules } from './rules.ts'
 
-// Everything the player chooses, kept in this browser only.
+// Match and camera preferences stay on this device across account switches.
 interface Saved {
   name: string; model: Model; rival: Model; venue: Venue
   looks: Partial<Record<Model, Look>>; rules: Rules
@@ -31,8 +31,32 @@ try {
   Object.assign(profile.camera, { invert: invert === true, center: center !== false, drag: drag === true })
 } catch { /* Private browsing or damaged data: keep the defaults. */ }
 
+export type GarageData = Pick<Saved, 'name' | 'model' | 'looks'>
+export const garageData = (): GarageData => ({ name: profile.name, model: profile.model, looks: { ...profile.looks } })
+let guest: GarageData | undefined
+let changed = () => {}
+export function onSave(fn: () => void) { changed = fn }
+export function guestDesigns() { return guest?.looks ?? {} }
+
+export function useAccount(data?: GarageData) {
+  if (!data) {
+    if (guest) Object.assign(profile, guest)
+    guest = undefined
+    return
+  }
+  guest ??= garageData()
+  profile.name = typeof data.name === 'string' && data.name.trim() ? data.name.trim().slice(0, 14) : 'Driver'
+  profile.model = roster.includes(data.model) ? data.model : 'Chopper'
+  profile.looks = {}
+  for (const model of roster) {
+    const look = data.looks?.[model]
+    if (validLook(look)) profile.looks[model] = cleanLook(look)
+  }
+}
+
 export function save() {
-  try { localStorage.setItem(key, JSON.stringify(profile)) } catch { /* This session only */ }
+  try { localStorage.setItem(key, JSON.stringify({ ...profile, ...guest })) } catch { /* This session only */ }
+  changed()
 }
 
 export const lookOf = (model: Model): Look => profile.looks[model] ?? stock()
