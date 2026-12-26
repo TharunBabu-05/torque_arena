@@ -30,16 +30,18 @@ export class Driver {
     return this.target
   }
 
-  input(bot: Robot, rivals: Robot[], venue: Venue, layout: Layout, hill = false): Drive {
+  input(bot: Robot, rivals: Robot[], venue: Venue, layout: Layout, hill?: { x: number; z: number }): Drive {
     if (!bot.powered) return neutral
     const opponent = this.choose(bot, rivals)
     if (!opponent && !hill) return { ...neutral, brake: true, right: true }
     const parked = !!opponent && opponent.immobilized > 75
-    const center = Math.hypot(bot.position.x, bot.position.z)
+    const center = hill ? Math.hypot(bot.position.x - hill.x, bot.position.z - hill.z) : 0
     // Return to the hill unless a rival is already within reach.
     const seek = hill && (center > 2 || !opponent) && (!opponent || opponent.position.distanceTo(bot.position) > 2.6)
     if (parked && !seek) return { ...neutral, brake: true, right: true, weapon: rivals.length > 1, power: false }
-    const delta = seek || !opponent ? bot.position.clone().negate().setY(0) : opponent.position.clone().sub(bot.position)
+    const delta = seek || !opponent
+      ? bot.position.clone().set(hill!.x - bot.position.x, 0, hill!.z - bot.position.z)
+      : opponent.position.clone().sub(bot.position)
     if (seek && center < 1.1) return { ...neutral, brake: true, right: true, weapon: true }
     const distance = delta.length()
     let angle = Math.atan2(delta.dot(bot.right), delta.dot(bot.forward))

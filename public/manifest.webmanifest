@@ -1,7 +1,7 @@
 {
   "name": "Torque Arena",
   "short_name": "Torque Arena",
-  "description": "Ten battle robots, six arenas and online fights for up to eight drivers.",
+  "description": "Ten battle robots, eight arenas and five modes for up to eight drivers.",
   "id": "./",
   "start_url": "./",
   "scope": "./",

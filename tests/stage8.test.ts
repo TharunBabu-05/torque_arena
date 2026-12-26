@@ -174,8 +174,8 @@ test('each of the ten powers has its own effect', () => {
   for (const model of roster) effects[model]()
 })
 
-test('six larger arenas keep starts and cover clear, and their floors act on robots', () => {
-  assert.equal(venues.length, 6)
+test('all arenas keep starts and cover clear, and their floors act on robots', () => {
+  assert.equal(venues.length, 8)
   assert.ok(HALF * 2 >= 28)
   for (const venue of venues) {
     for (const count of [2, 8]) for (let i = 0; i < count; i++) {

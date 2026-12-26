@@ -90,13 +90,17 @@ export class Replica {
   private moments: Frame['moments'] = []
 
   receive(sim: Simulation, frame: Frame, ack: number, now: number) {
-    if (!validFrame(frame, sim) || frame.tick < this.last || (frame.tick === this.last && !frame.result)) return
+    if (!validFrame(frame, sim) || frame.tick < this.last) return false
+    // During the starting lights all snapshots have tick zero. The room
+    // still needs their countdown, but the replica does not need more poses.
+    if (frame.tick === this.last && !frame.result) return frame.tick === 0
     this.last = frame.tick
     this.latest = { frame, ack }
     this.impacts.push(...frame.impacts)
     this.moments.push(...frame.moments)
     this.frames.push({ frame, time: now })
     if (this.frames.length > 8) this.frames.shift()
+    return true
   }
 
   predict(sim: Simulation, seq: number, drive: Drive) {

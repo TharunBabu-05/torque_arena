@@ -2,6 +2,7 @@ import { plume, Sparks, trail } from './particles'
 import { HEAT } from './screen'
 import * as T from 'three'
 import { type Combat, HILL, phase, type Fragment } from '../combat'
+import { hillAt, isHill } from '../rules'
 import { flat, spins, STEP, type Robot } from '../robot'
 import { layouts, type Trap, type Venue } from '../venue'
 import { MAX_DRIVERS } from '../rules'
@@ -400,9 +401,11 @@ export class BattleEffects {
       light.intensity = f ? 6 * (1 + .24 * Math.sin(combat.tick * 1.6 + i)) : 0
       if (f) light.position.set(f.x, .6, f.z)
     })
-    this.hill.root.visible = combat.rules.mode === 'hill'
+    this.hill.root.visible = isHill(combat.rules.mode)
     if (this.hill.root.visible) {
-      const inside = combat.robots.flatMap((b, i) => !b.out && b.hull && Math.hypot(b.position.x, b.position.z) < HILL ? [i] : [])
+      const { x, z } = hillAt(combat.rules.mode, combat.tick)
+      this.hill.root.position.set(x, 0, z)
+      const inside = combat.robots.flatMap((b, i) => !b.out && b.hull && Math.hypot(b.position.x - x, b.position.z - z) < HILL ? [i] : [])
       this.hill.draw(time, inside.length === 1 ? seatColor(inside[0]) : inside.length ? '#ffffff' : '#7f93a8')
     }
   }

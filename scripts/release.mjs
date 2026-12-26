@@ -21,7 +21,8 @@ async function collect(dir) {
 }
 await collect('')
 for (const path of ['index.html','manifest.webmanifest','licenses.txt','audio/Redline.mp3',
-  'materials/garden_nook_1k.hdr','materials/steel-box.sh.bin']) assert.ok(files[path], 'Missing ' + path)
+  'materials/garden_nook_1k.hdr','materials/steel-box.sh.bin','thumbs/orbital.jpg','thumbs/tidal.jpg'])
+  assert.ok(files[path], 'Missing ' + path)
 const data = zipSync(files, { mtime: new Date(2000,0,1) })
 const unpacked = unzipSync(data)
 for (const [path, [bytes]] of Object.entries(files)) {

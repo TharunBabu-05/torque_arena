@@ -84,7 +84,7 @@ try {
   await click('#practice')
   await click('#venues')
   await page.waitForFunction(() => [...document.querySelectorAll('#maps img')].every(i => i.complete && i.naturalWidth))
-  assert.equal(await page.locator('#maps .card').count(), 6)
+  assert.equal(await page.locator('#maps .card').count(), 8)
   await shot('maps')
   await click('#maps [data-value="Frost Dock"]')
   await page.waitForFunction(() => document.querySelector('#venue-choice').textContent === 'Frost Dock' && !document.querySelector('#transition[open]'))

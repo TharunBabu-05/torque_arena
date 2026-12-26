@@ -1,6 +1,6 @@
 import { layouts, venues, type Venue } from './venue'
 import { roster, specs, type Model } from './robot'
-import { choices, goals, modeInfo, modes, respawns, type Rules } from './rules'
+import { choices, goals, isHill, modeInfo, modes, respawns, type Rules } from './rules'
 
 export const el = (id: string) => document.getElementById(id)!
 const base = import.meta.env.BASE_URL + 'thumbs/'
@@ -62,7 +62,7 @@ const names: Record<keyof Rules, string> = {
 function describe(key: keyof Rules, value: unknown, rules: Rules) {
   if (key === 'mode') return modeInfo[value as Rules['mode']].name
   if (key === 'minutes') return value + (value === 1 ? ' minute' : ' minutes')
-  if (key === 'goal') return rules.mode === 'hill' ? goals.hill[value as number] + ' seconds' : goals.deathmatch[value as number] + ' knockouts'
+  if (key === 'goal') return isHill(rules.mode) ? goals.hill[value as number] + ' seconds' : goals.deathmatch[value as number] + ' knockouts'
   if (key === 'damage') return Number(value) * 100 + '%'
   if (key === 'charge') return ['Off', 'Slow', 'Normal', 'Double'][choices.charge.indexOf(value as 1)]
   if (key === 'skill') return ['Rookie', 'Skilled', 'Expert'][value as number]

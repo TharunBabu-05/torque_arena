@@ -26,7 +26,7 @@ try {
   const url = 'http://127.0.0.1:' + web.httpServer.address().port
   browser = await chromium.launch({
     channel: process.env.BROWSER_CHANNEL || 'chrome', headless: true,
-    args: ['--enable-unsafe-swiftshader', '--use-angle=' + (process.env.ANGLE || 'swiftshader'), '--ignore-gpu-blocklist',
+    args: ['--enable-unsafe-swiftshader', '--use-angle=' + (process.env.ANGLE || (process.platform === 'win32' ? 'd3d11' : 'swiftshader')), '--ignore-gpu-blocklist',
       '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows'],
   })
 
@@ -41,6 +41,15 @@ try {
       const create = RTCPeerConnection.prototype.createDataChannel
       RTCPeerConnection.prototype.createDataChannel = function (...args) {
         const channel = window.channel = create.apply(this, args)
+        const transmit = channel.send.bind(channel)
+        channel.send = data => {
+          if (window.stallUplink) return
+          if (window.deferReady && typeof data === 'string' && JSON.parse(data).kind === 'select') {
+            window.releaseReady = () => { window.deferReady = false; transmit(data) }
+            return
+          }
+          transmit(data)
+        }
         channel.addEventListener('message', e => { if (typeof e.data !== 'string') window.frame = e.data })
         return channel
       }
@@ -51,7 +60,7 @@ try {
     p.on('console', e => { if (e.type() === 'error') errors.push(name + ' ' + e.text()) })
     p.setDefaultTimeout(25000)
     await p.goto(address)
-    await p.waitForSelector('#loading', { state: 'detached' })
+    await p.waitForSelector('#loading', { state: 'detached', timeout: 90000 })
     return p
   }
   const frame = async page => {
@@ -100,13 +109,26 @@ try {
     return a.right <= b.left || a.bottom <= b.top
   }), 'Copy invite covers the room code')
   await guest.setViewportSize(size)
+  // The guest readies for Steel Box, but the host selects a different arena
+  // before the packet arrives. A later chat proves the packet was delivered.
+  await guest.evaluate(() => { window.deferReady = true })
+  await guest.click('#ready')
+  await guest.waitForFunction(() => !!window.releaseReady)
   await host.click('#room-arena')
-  await host.click('#maps [data-value="Neon Circuit"]')
+  await host.click('#maps [data-value="Orbital Relay"]')
   await rule(host, 'mode', 'Deathmatch')
   await rule(host, 'minutes', '1 minute')
   await rule(host, 'goal', '20 knockouts')
   await rule(host, 'charge', 'Double')
-  await has(guest, '#room-venue', 'Neon Circuit')
+  await has(guest, '#room-venue', 'Orbital Relay')
+  await guest.evaluate(() => window.releaseReady())
+  await guest.fill('#room-chat input', 'map changed')
+  await guest.keyboard.press('Enter')
+  await has(host, '#room-log', 'map changed')
+  assert.ok(await host.isDisabled('#ready'), 'old ready packet must not arm the new arena')
+  await guest.click('#ready')
+  await host.waitForSelector('#ready:enabled')
+  log('Delayed Ready was ignored after the arena changed')
   await guest.waitForFunction(() => document.querySelector('#room-rules [data-rule=mode]').selectedOptions[0].text === 'Deathmatch')
   assert.equal(await guest.locator('#room-rules select:enabled').count(), 0)
   assert.ok(await guest.isDisabled('#room-arena'))
@@ -115,6 +137,7 @@ try {
 
   // Robot and paint chosen from inside the lobby.
   await guest.click('#pick-robot')
+  await host.waitForSelector('#ready:disabled')
   await guest.click('#robots [data-value="Mantis"]')
   await has(host, '#drivers', 'Mantis')
   await guest.click('#customize')
@@ -127,6 +150,15 @@ try {
   await has(host, '#room-log', '<img src=x onerror=alert(1)> hi')
   assert.equal(await host.locator('#room-log img').count(), 0)
   log('Robot picked, painted and announced from the lobby, chat shown as plain text')
+
+  // Downlink still works, so a guest with a stalled uplink won't redial.
+  const channelBefore = await guest.evaluateHandle(() => window.channel)
+  await guest.evaluate(() => { window.stallUplink = true })
+  await has(host, '#drivers', 'Reconnecting')
+  await guest.evaluate(() => { window.stallUplink = false })
+  await host.waitForFunction(() => !document.querySelector('#drivers').textContent.includes('Reconnecting'))
+  assert.ok(await guest.evaluate(ch => window.channel === ch, channelBefore))
+  log('One-way stall recovered without replacing the channel')
 
   const crew = await Promise.all([['Ravi', 'Sweeper'], ['Mei', 'Roller'], ['Omar', 'Flipjack'], ['Lena', 'Warhammer'], ['Kofi', 'Scorch'], ['Ines', 'Cyclone']]
     .map(entry => player(...entry)))
@@ -166,7 +198,7 @@ try {
   await Promise.all(all.map(p => p.waitForSelector('main.fight')))
   await Promise.all(all.map(p => p.waitForFunction(() => !['01:00', '1:00'].includes(document.querySelector('#clock').textContent))))
   for (const p of all) {
-    assert.equal(await text(p, '#venue-name'), 'Neon Circuit')
+    assert.equal(await text(p, '#venue-name'), 'Orbital Relay')
     assert.equal(await p.locator('#others li').count(), 8)
   }
   const clocks = await Promise.all(all.map(p => text(p, '#clock')))
@@ -211,6 +243,15 @@ try {
   log('One tab closed mid-fight, a late driver is waiting for the next round')
 
   const playing = [host, guest, crew[0], crew[1], crew[3], crew[4], ines]
+  // Leave one channel open but mute its outgoing traffic through the final
+  // bell. Its client must still receive the scorecard after the uplink returns.
+  await until(guest, f => f.tick >= 44*60, 'sixteen seconds left', 70000)
+  await guest.evaluate(() => { window.stallUplink = true })
+  await has(extra, '#drivers', 'Reconnecting')
+  await host.waitForSelector('#result[open]', {timeout:45000})
+  await guest.evaluate(() => { window.stallUplink = false })
+  await guest.waitForSelector('#result[open]')
+  log('Guest recovered a missed final scorecard on the original channel')
   await Promise.all(playing.map(p => p.waitForSelector('#result[open]', { timeout: 90000 })))
   const tables = await Promise.all(playing.map(p => p.locator('#scores tr').evaluateAll(rows =>
     // Each screen calls its own driver "You", so compare by robot.
@@ -228,8 +269,8 @@ try {
   if (outcomes.some(o => /victory/i.test(o))) await has(extra, '#drivers', '1 win')
   await rule(host, 'mode', 'Team battle')
   await host.click('#room-arena')
-  await host.click('#maps [data-value="Scrap Canyon"]')
-  await has(extra, '#room-venue', 'Scrap Canyon')
+  await host.click('#maps [data-value="Tidal Mill"]')
+  await has(extra, '#room-venue', 'Tidal Mill')
   await extra.waitForSelector('#team-choice:visible')
   await extra.click('[data-team="1"]')
   await extra.waitForSelector('[data-team="1"][aria-pressed=true]')
@@ -239,7 +280,7 @@ try {
   await host.click('#ready')
   await Promise.all(second.map(p => p.waitForSelector('main.fight')))
   await until(extra, f => f.tick > 60, 'second fight running')
-  assert.equal(await text(extra, '#venue-name'), 'Scrap Canyon')
+  assert.equal(await text(extra, '#venue-name'), 'Tidal Mill')
   log('Second round: new arena and teams, the late driver has a robot')
 
   // Everyone but the host leaves; the last team standing wins by forfeit.
@@ -250,7 +291,7 @@ try {
   await host.click('#rematch')
   await seats(host, 1)
   await rule(host, 'cpus', '3')
-  await rule(host, 'mode', 'Last bot standing')
+  await rule(host, 'mode', 'Moving hill')
   await host.waitForSelector('#ready:enabled')
   const late = guest
   await join(late, code)
@@ -260,6 +301,12 @@ try {
   await Promise.all([host, late].map(p => p.waitForSelector('main.fight')))
   assert.equal(await late.locator('#others li').count(), 5)
   await until(late, f => f.bots.length === 5 && f.tick > 30, 'fight with computer drivers')
+  await has(late, '#goal', 'North in')
+  await until(late, f => f.tick > 905, 'hill rotated')
+  await has(late, '#goal', 'East in')
+  await has(host, '#goal', 'East in')
+  assert.ok((await frame(late)).bots.some(b => b.hill > 0), 'at least one driver scored on the hill')
+  log('Moving hill relocated on both screens and computer drivers scored')
   await host.click('#pause')
   await host.click('#change')
   await has(late, '#room-info', 'host has left')

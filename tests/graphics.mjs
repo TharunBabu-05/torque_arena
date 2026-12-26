@@ -45,7 +45,7 @@ try {
     console.log(level+' rendered and persisted')
   }
   // Every arena has to compile its own shaders and survive a drive.
-  const venues = ['Garden Yard','Molten Foundry','Frost Dock','Neon Circuit','Scrap Canyon','Steel Box']
+  const venues = ['Garden Yard','Molten Foundry','Frost Dock','Neon Circuit','Scrap Canyon','Orbital Relay','Tidal Mill','Steel Box']
   for (const venue of venues) {
     await p.click('#venues')
     await p.click('#maps [data-value="'+venue+'"]')
@@ -64,7 +64,7 @@ try {
     await p.click('#practice')
     assert.deepEqual(errors,[])
   }
-  console.log('Six arenas selected, driven and persisted')
+  console.log('Eight arenas selected and driven, saved venue restored')
   const robots = ['Sweeper','Roller','Chopper','Buzzsaw','Flipjack','Warhammer','Scorch','Mantis','Bulwark','Cyclone']
   const pictures = new Set()
   for (const name of robots) {

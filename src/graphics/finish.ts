@@ -56,6 +56,8 @@ async function loadArena(venue: Venue) {
 // picker can share a pending request, and a failed download stays retryable.
 const venues = new Map<Venue, Promise<void>>()
 export function prepareArena(venue: Venue) {
+  // The themed stages all use the studio lighting and steel normal map.
+  if (venue !== 'Garden Yard') venue = 'Steel Box'
   if (!venues.has(venue)) venues.set(venue, loadArena(venue).catch(error => {
     venues.delete(venue)
     throw error

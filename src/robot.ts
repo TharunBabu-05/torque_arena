@@ -305,6 +305,16 @@ export class Robot {
       if (patch?.kind === 'water') impulse.multiplyScalar(0.58).addScaledVector(forward, -speed * massStep * 0.75)
       if (patch?.kind === 'sand') impulse.multiplyScalar(0.7).addScaledVector(forward, -speed * massStep * 0.95)
       if (patch?.kind === 'lava') impulse.multiplyScalar(0.8).addScaledVector(forward, -speed * massStep * 0.6)
+      // Belt speed is relative to the deck. A powered tire can drive against
+      // it, and a held brake resists the moving tread.
+      if (patch?.kind === 'belt' && !input.brake) {
+        const px = -Math.sin(patch.yaw), pz = -Math.cos(patch.yaw)
+        const along = impulse.x * px + impulse.z * pz
+        const pull = clamp((4.8 - velocity.x * px - velocity.z * pz) * 6, 17) * massStep
+        const force = pull - .72 * along
+        impulse.x += px * force
+        impulse.z += pz * force
+      }
       if (patch?.kind === 'boost') {
         const px = -Math.sin(patch.yaw), pz = -Math.cos(patch.yaw)
         const push = clamp(15 - velocity.x * px - velocity.z * pz, 1.5) * massStep * 19
@@ -312,7 +322,7 @@ export class Robot {
         impulse.z += pz * Math.max(0, push)
       }
       contact.y -= RADIUS
-      body.applyImpulseAtPoint(impulse, contact, !!(throttle || this.steer || input.brake))
+      body.applyImpulseAtPoint(impulse, contact, !!(throttle || this.steer || input.brake || patch?.kind === 'belt'))
     }
   }
 }

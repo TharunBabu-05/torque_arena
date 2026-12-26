@@ -13,7 +13,7 @@
 .gallery-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 18px }
 .gallery-head h2 { margin: 0; font-size: 40px }
 .gallery-head button { flex: 0 0 auto; padding: 0 20px }
-.cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px }
+.cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px }
 #robots .cards { grid-template-columns: repeat(5, 1fr) }
 .cards .card {
   position: relative; display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 3px;
@@ -149,6 +149,9 @@
 
 /* Fight HUD */
 .center { display: grid; justify-items: center }
+.health b { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.health > div:first-child { gap: 4px }
+.health span { flex-shrink: 0 }
 #goal { font: 700 13px 'Barlow'; white-space: nowrap; text-transform: none; color: #d6e0ea }
 #clock.late { color: #ff6b62 }
 #others {
@@ -243,7 +246,10 @@ main:not(.setup) #arena { cursor: grab }
   #venues span { display: none }
   .setup header #online { left: auto; right: 0; top: 48px }
   .cards, #robots .cards { grid-template-columns: 1fr 1fr; gap: 9px }
-  .card span:not(.power) { display: none }
+  #robots .card span:not(.power) { display: none }
+  #maps .card span { font-size: 12px }
+  #maps .card b { font-size: clamp(18px, 5vw, 24px) }
+  #maps .card > :not(img) { padding-inline: 8px }
   .gallery-head h2 { font-size: 28px }
   .garage-caption { width: auto; right: var(--edge); bottom: 47%; }
   .garage-caption p, #specs { display: none }
@@ -258,7 +264,13 @@ main:not(.setup) #arena { cursor: grab }
   /* The judges' detail columns do not fit. */
   #result tr:has(:nth-child(7)) > :is(:nth-child(4), :nth-child(5)) { display: none }
 }
+@media (max-width: 670px) {
+  .fight #scoreboard { right: 100px; display: grid; grid-template-columns: minmax(0,1fr) 74px minmax(0,1fr) }
+  .fight #scoreboard .health { width: 100% }
+  #goal { white-space: normal; text-align: center; line-height: 1.05; text-wrap: balance }
+}
 @media (max-height: 540px) and (orientation: landscape) {
+  .fight #notice { top: calc(var(--top) + 78px) }
   .picker p, #setup-rules { font-size: 12px }
   #setup-rules { padding: 5px 9px; margin-bottom: 6px }
   #workshop { top: 54px; bottom: 8px }

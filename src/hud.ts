@@ -1,9 +1,9 @@
 import { el, make } from './catalog'
-import { layouts, type Venue } from './venue'
+import { ground, layouts, rectangular, type Venue } from './venue'
 import { HALF, TOP_SPEED, type Drive, type Simulation } from './simulation'
 import type { View } from './graphics/view'
 import { seatColor, teams } from './looks'
-import { goals, modeInfo, respawns } from './rules'
+import { goals, HILL_PERIOD, hillAt, isHill, modeInfo, respawns } from './rules'
 import { HILL, type Combat } from './combat'
 import type { Robot } from './robot'
 
@@ -44,7 +44,7 @@ export function prepare(sim: Simulation) {
   local = sim.localIndex
   noted = 0
   charged = false
-  base = chart(sim.venue, sim.combat?.rules.mode === 'hill')
+  base = chart(sim.venue, sim.combat?.rules.traps ?? false)
   el('feed').replaceChildren()
   rows = robots.map((bot, i) => {
     const root = make('li'), bar = make('i'), value = make('span'), track = make('div', 'bar')
@@ -64,13 +64,14 @@ export function prepare(sim: Simulation) {
 }
 
 // Draw the fixed parts of the overhead map ahead of time.
-function chart(venue: Venue, hill: boolean) {
+function chart(venue: Venue, traps: boolean) {
   const canvas = make('canvas')
   canvas.width = canvas.height = 300
   const ctx = canvas.getContext('2d')!
   const k = 137 / HALF
   ctx.translate(150, 150)
-  const inks = { water: '#5ecce566', lava: '#ff6a1fb0', ice: '#bdeaff70', sand: '#d9a05a66', boost: '#d65bff9c' }
+  const inks = { water: '#5ecce566', lava: '#ff6a1fb0', ice: '#bdeaff70', sand: '#d9a05a66', boost: '#d65bff9c',
+    charge: '#45eaffb0', belt: '#37e1bb91' }
   for (const z of layouts[venue].zones) {
     ctx.save()
     ctx.beginPath()
@@ -80,9 +81,16 @@ function chart(venue: Venue, hill: boolean) {
     ctx.rotate(-z.yaw)
     ctx.fillStyle = inks[z.kind]
     ctx.beginPath()
-    if (z.kind === 'boost') ctx.rect(-z.rx * k, -z.rz * k, z.rx * 2 * k, z.rz * 2 * k)
+    if (rectangular(z.kind)) ctx.rect(-z.rx * k, -z.rz * k, z.rx * 2 * k, z.rz * 2 * k)
     else ctx.ellipse(0, 0, z.rx * k, z.rz * k, 0, 0, Math.PI * 2)
     ctx.fill()
+    if (rectangular(z.kind)) {
+      ctx.beginPath()
+      ctx.moveTo(-5, 3); ctx.lineTo(0, -4); ctx.lineTo(5, 3)
+      ctx.strokeStyle = '#ffffff'
+      ctx.lineWidth = 2
+      ctx.stroke()
+    }
     ctx.restore()
   }
   ctx.lineWidth = 2
@@ -99,7 +107,7 @@ function chart(venue: Venue, hill: boolean) {
   ctx.strokeRect(-137, -137, 274, 274)
   ctx.beginPath()
   ctx.arc(0, 0, HILL * k, 0, Math.PI * 2)
-  if (hill) { ctx.fillStyle = '#ffba0b38'; ctx.fill(); ctx.strokeStyle = '#ffba0b' }
+  ctx.strokeStyle = '#d6eaff22'
   ctx.stroke()
   ctx.fillStyle = '#9fb2c6'
   for (const s of layouts[venue].solids) {
@@ -113,7 +121,7 @@ function chart(venue: Venue, hill: boolean) {
     ctx.restore()
   }
   ctx.fillStyle = '#ff5b4c'
-  for (const t of layouts[venue].traps) ctx.fillRect(t.x * k - 5, t.z * k - 5, 10, 10)
+  if (traps) for (const t of layouts[venue].traps) ctx.fillRect(t.x * k - 5, t.z * k - 5, 10, 10)
   return canvas
 }
 
@@ -132,6 +140,22 @@ export function telemetry(sim: Simulation, drive: Drive, view: View) {
 
   map.clearRect(0, 0, 300, 300)
   if (base) map.drawImage(base, 0, 0)
+  if (sim.combat && isHill(sim.combat.rules.mode)) {
+    const { tick, rules: { mode } } = sim.combat
+    const k = 137 / HALF
+    for (const next of mode === 'moving' ? [true, false] : [false]) {
+      const { x, z } = hillAt(mode, Math.max(1, tick) + (next ? HILL_PERIOD : 0))
+      map.save()
+      map.beginPath()
+      map.arc(150 + x * k, 150 + z * k, HILL * k, 0, Math.PI * 2)
+      if (next) map.setLineDash([5, 5])
+      else { map.fillStyle = '#ffba0b38'; map.fill() }
+      map.lineWidth = 3
+      map.strokeStyle = next ? '#ffffffaa' : '#ffba0b'
+      map.stroke()
+      map.restore()
+    }
+  }
   view.actors.forEach(({ node, heading }, i) => {
     if (!node.visible) return
     map.save()
@@ -162,9 +186,16 @@ function objective(match: Combat) {
   const { mode, goal } = match.rules
   const alive = match.robots.filter(b => !b.out)
   if (mode === 'teams') return teams.map((t, i) => t.name + ' ' + alive.filter(b => b.team === i).length).join('  ·  ')
-  if (mode === 'deathmatch' || mode === 'hill') {
-    const target = goals[mode][goal], score = (b: Robot) => mode === 'hill' ? Math.floor(b.hill) : b.kos
-    return score(match.robots[local]) + ' / ' + target + '  ·  Best ' + Math.max(...match.robots.map(score))
+  if (respawns(mode)) {
+    const target = (isHill(mode) ? goals.hill : goals.deathmatch)[goal]
+    const score = (b: Robot) => isHill(mode) ? Math.floor(b.hill + 1e-9) : b.kos
+    const progress = score(match.robots[local]) + ' / ' + target
+    if (mode === 'moving') {
+      const tick = Math.max(1, match.tick)
+      const remaining = Math.ceil((HILL_PERIOD - (tick - 1) % HILL_PERIOD) / 60)
+      return progress + ' · ' + hillAt(mode, tick + HILL_PERIOD).name + ' in ' + remaining + 's'
+    }
+    return progress + '  ·  Best ' + Math.max(...match.robots.filter(b => !b.left).map(score))
   }
   return match.robots.length > 2 ? alive.length + ' of ' + match.robots.length + ' left' : modeInfo[mode].name
 }
@@ -197,17 +228,18 @@ function feed(match: Combat) {
 }
 
 function fightHud(match: Combat, view: View) {
-  const angle = view.rivalBearing()
+  const hill = match.rules.mode === 'moving' ? hillAt(match.rules.mode, match.tick) : undefined
+  const angle = view.bearing(hill)
   const { rival, watching } = view
   const again = respawns(match.rules.mode)
   const bearing = el('bearing')
   bearing.hidden = angle === null
   if (angle !== null) {
-    bearing.style.color = seatColor(rival, match.robots[rival].team)
+    bearing.style.color = hill ? '#ffcd39' : seatColor(rival, match.robots[rival].team)
     bearing.style.left = 50 + Math.sin(angle) * 40 + '%'
     bearing.style.top = 49 - Math.cos(angle) * 22 + '%'
     bearing.querySelector('span')!.style.transform = 'rotate(' + (angle - Math.PI / 2) + 'rad)'
-    write('target', label(match.robots[rival], rival))
+    write('target', hill ? 'Hill' : label(match.robots[rival], rival))
   }
   write('clock', clock(match.limit - match.tick))
   write('goal', objective(match))
@@ -218,7 +250,7 @@ function fightHud(match: Combat, view: View) {
     const row = rows[i]
     if (!row) continue
     const hp = Math.ceil(bot.hull)
-    const score = match.rules.mode === 'hill' ? Math.floor(bot.hill) + 's' : again ? bot.kos + ' KO' : hp + '%'
+    const score = isHill(match.rules.mode) ? Math.floor(bot.hill + 1e-9) + 's' : again ? bot.kos + ' KO' : hp + '%'
     const text = bot.left ? 'Left' : bot.out ? again ? 'Back in ' + Math.ceil(bot.respawn / 60) : 'Out' : score
     if (row.shown !== text + hp) {
       row.shown = text + hp
@@ -235,7 +267,8 @@ function fightHud(match: Combat, view: View) {
     }
     if (i !== watching && i !== rival) continue
     const id = i === watching ? 'p-' : 'b-'
-    write(id + 'label', i === local ? bot.model : (bot.name || 'CPU') + ' · ' + bot.model)
+    const other = innerWidth <= 670 ? (bot.cpu ? bot.model : bot.name || bot.model) : (bot.name || 'CPU') + ' · ' + bot.model
+    write(id + 'label', i === local ? bot.model : other)
     el(id + 'bar').parentElement!.parentElement!.style.setProperty('--accent', seatColor(i, bot.team))
     const spin = Math.round(bot.omega * 100 / bot.spec.max) + '%'
     write(id + 'hp', hp + '%')
@@ -259,7 +292,8 @@ function fightHud(match: Combat, view: View) {
   el('charge-bar').style.transform = 'scaleX(' + (me.active ? me.active / me.spec.ticks : me.power / 100).toFixed(3) + ')'
   el('charge').classList.toggle('ready', ready)
   el('charge').classList.toggle('active', me.active > 0)
-  write('charge-name', match.rules.charge ? me.spec.power : 'Power off')
+  const charging = !ready && !me.active && me.grounded && me.position.y < .45 && ground(match.venue, me.position.x, me.position.z)?.kind === 'charge'
+  write('charge-name', !match.rules.charge ? 'Power off' : charging ? '3× Charge' : me.spec.power)
   if (ready && !charged) message(me.spec.power + ' ready')
   charged = ready
   const back = me.respawn ? 'Back in ' + Math.ceil(me.respawn / 60) : ''
@@ -277,7 +311,7 @@ export function showResult(combat: Combat, seat: number) {
   write('outcome', !winners.length ? 'Draw' : won ? 'Victory' : side || (robots.length > 2 && winner ? (winner.name || winner.model) + ' wins' : 'Defeat'))
   write('reason', modeInfo[mode].name + '  /  ' + reason + '  /  ' + clock(combat.tick))
   const again = respawns(mode)
-  const heads = ['', 'Driver', ...(mode === 'hill' ? ['Hill', 'KOs', 'Damage'] : again ? ['KOs', 'Lost', 'Damage'] : ['Damage', 'Aggression', 'Control', 'KOs', 'Total'])]
+  const heads = ['', 'Driver', ...(isHill(mode) ? ['Hill', 'KOs', 'Damage'] : again ? ['KOs', 'Lost', 'Damage'] : ['Damage', 'Aggression', 'Control', 'KOs', 'Total'])]
   el('columns').replaceChildren(...heads.map(h => make('th', '', h)))
   const order = robots.map((_, i) => i).sort((a, b) => Number(winners.includes(b)) - Number(winners.includes(a)) || totals[b] - totals[a] || b - a)
   el('scores').replaceChildren(...order.map((i, place) => {
@@ -285,7 +319,7 @@ export function showResult(combat: Combat, seat: number) {
     line.style.setProperty('--accent', seatColor(i, bot.team))
     const name = make('td', 'who', label(bot, i))
     name.append(make('small', '', bot.model + (bot.left ? ' · left' : '')))
-    const values = scores.map((row, n) => mode === 'hill' && n === 0 ? row[i] + 's' : String(row[i]))
+    const values = scores.map((row, n) => isHill(mode) && n === 0 ? row[i] + 's' : String(row[i]))
     if (!again) values.push(String(bot.kos), String(totals[i]))
     line.append(make('td', 'place', String(place + 1)), name, ...values.map(v => make('td', '', v)))
     return line

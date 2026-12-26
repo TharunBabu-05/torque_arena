@@ -102,6 +102,28 @@ try {
   console.log('Saved touch settings, mirrored steering, braking, cancellation and rotation passed')
 
   const pick = async venue => { await p.tap('#venues'); await p.tap('#maps [data-value="'+venue+'"]') }
+  await p.tap('#setup-rules')
+  await p.selectOption('#solo-rules [data-rule=mode]', {label:'Moving hill'})
+  await p.tap('#rules-done')
+  for (const [venue,width,height] of [['Tidal Mill',390,844],['Orbital Relay',844,390]]) {
+    await p.setViewportSize({width,height})
+    await pick(venue)
+    await p.waitForFunction(v=>document.querySelector('#venue-choice').textContent===v,venue)
+    await p.tap('#fight')
+    await p.waitForFunction(()=>document.getElementById('goal').textContent.includes('North in'))
+    const edge = await p.locator('#sound').boundingBox()
+    const hp = await p.locator('#b-bar').boundingBox()
+    assert.ok(hp.x+hp.width < edge.x, 'Opponent bar overlaps the mixer at '+width)
+    const goal = await p.locator('#goal').boundingBox()
+    const notice = await p.locator('#notice').boundingBox()
+    if (notice) assert.ok(goal.y+goal.height < notice.y, 'Notice overlaps the goal at '+width)
+    await snap(venue.split(' ')[0])
+    await p.tap('#pause')
+    await p.tap('#change')
+  }
+  await pick('Steel Box')
+  await p.waitForFunction(()=>document.querySelector('#venue-choice').textContent==='Steel Box')
+  console.log('Both new arenas and the moving objective passed on phone viewports')
   await p.route('**/garden_nook_1k.hdr',route=>route.abort(),{times:1})
   await pick('Garden Yard')
   await p.waitForFunction(()=>document.querySelector('#cancel-transition').textContent==='Back')

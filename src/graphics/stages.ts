@@ -4,7 +4,7 @@ import { arenaReflections, art, quality } from './finish'
 import { batch, box, drawing, emblem, flare, lit, paint, panel, randomSource, texture } from './parts'
 import { drift, surfaces } from './surfaces'
 
-type Theme = 'Molten Foundry' | 'Frost Dock' | 'Neon Circuit' | 'Scrap Canyon'
+type Theme = Exclude<keyof typeof layouts, 'Steel Box' | 'Garden Yard'>
 type Ink = CanvasRenderingContext2D
 const WIDE = HALF * 2
 
@@ -682,6 +682,244 @@ function canyon(root: T.Group, solids: Solid[]) {
 
 // Everything that sets the light and air of a venue. Colors are applied to a
 // fixed set of lights, so changing arena never adds a light.
+// A low-orbit transfer platform. The horizon, charging wells and shield
+// panels use the same cyan as the tactical map.
+function relay(root: T.Group, solids: Solid[]) {
+  const tile = drawing(512)
+  tile.fillStyle = '#111a2b'
+  tile.fillRect(0, 0, 512, 512)
+  for (let i = 0; i < 4; i++) {
+    tile.save()
+    tile.translate(i % 2 * 256, Math.floor(i / 2) * 256)
+    tile.beginPath()
+    for (const [x, y] of [[4, 21], [21, 4], [235, 4], [252, 21], [252, 235], [235, 252], [21, 252], [4, 235]]) tile.lineTo(x, y)
+    tile.closePath()
+    tile.fillStyle = i % 3 ? '#475875' : '#3e5069'
+    tile.fill()
+    tile.strokeStyle = '#9fbbd8'
+    tile.lineWidth = 2
+    tile.stroke()
+    tile.fillStyle = '#1a273f'
+    for (let n = 0; n < 6; n++) tile.fillRect(26 + n * 8, 218, 5, 16)
+    for (const x of [22, 234]) for (const y of [22, 234]) tile.fillRect(x - 3, y - 3, 6, 6)
+    tile.restore()
+  }
+  speckle(tile, 98, [[32, .07], [512, .16]])
+  ground(root, tile, 7, ctx => {
+    court(ctx, '#4ddfff', '#cdefff', 4400)
+    for (const z of layouts['Orbital Relay'].zones) {
+      ctx.strokeStyle = '#9bfaff'
+      ctx.lineWidth = .045
+      ctx.beginPath()
+      ctx.moveTo(z.x, z.z)
+      ctx.lineTo(z.x * 2, z.z * 2)
+      ctx.lineTo(z.x * 2, Math.sign(z.z) * 14)
+      ctx.stroke()
+    }
+  }, ctx => {
+    for (const z of layouts['Orbital Relay'].zones) pool(ctx, z.x, z.z, 4, 4, '#0096d8')
+    for (const x of [-14, 14]) { pool(ctx, x, 0, 2, 15, '#365b96'); pool(ctx, 0, x, 15, 2, '#365b96') }
+  }, .46, .41, .18, .45)
+  const shell = paint(0xe6ebf3, .3), frame = paint(0x222b43), orange = paint(0xff5f20)
+  const cyan = lit(0x53ecff), cells = lit(0x25418e), lamp = lit(0xff8c31), white = lit(0xe4faff)
+  const title = sign('ORBITAL RELAY', '#101932', '#f5fcff', '#45eaff', true)
+  sides(root, side => {
+    box(side, frame, WIDE, 1.05, .38, 0, .46, -.19)
+    box(side, cyan, WIDE, .065, .06, 0, 1, .01)
+    panel(side, title, 5.6, .79, 0, .56, .014)
+    for (const dir of [-1, 1]) {
+      for (let i = 0; i < 6; i++) {
+        const x = dir * (3.94 + i * 1.8)
+        box(side, shell, 1.68, .72, .1, x, .53, .012, .05)
+        box(side, frame, .58, .08, .06, x, .53, .07)
+        box(side, orange, .18, .72, .03, x + dir * .5, .53, .08)
+      }
+      // Trussed towers and unfolded photovoltaic wings beyond the rail.
+      const x = dir * 9
+      box(side, frame, 1.25, 9.8, 1.1, x, 3, -4)
+      for (const s of [-1, 1]) box(side, shell, .16, 9, .18, x + s * .56, 3, -3.38)
+      for (let i = 0; i < 7; i++) box(side, shell, 1.58, .09, .08, x, .35 + i, -3.36).rotation.z = i % 2 ? .72 : -.72
+      box(side, lamp, .8, .12, .6, x, 8, -4)
+      const wing = new T.Group()
+      wing.position.set(x, 5.6, -3)
+      wing.rotation.x = -.38
+      side.add(wing)
+      box(wing, shell, 10.2, 2.9, .1, 0, 0, 0)
+      for (let c = 0; c < 16; c++) for (let r = 0; r < 5; r++)
+        box(wing, cells, .58, .51, .06, (c - 7.5) * .625, (r - 2) * .55, .06)
+      box(wing, orange, .25, 3.15, .25, 0, 0, .1)
+      batch(wing)
+      for (const dx of [3.1, 12.6]) {
+        box(side, frame, .35, 2.75, .5, dir * dx, 1.35, -.25)
+        box(side, white, .17, 1.32, .03, dir * dx, 1.87, .02)
+      }
+    }
+  })
+  for (const s of solids) {
+    const shield = new T.Group()
+    shield.position.set(s.x, 0, s.z)
+    shield.rotation.y = s.yaw
+    root.add(shield)
+    box(shield, frame, s.w * 2, s.h, s.d * 2, 0, s.h / 2, 0, .09)
+    box(shield, shell, s.w * 2, .2, s.d * 2, 0, s.h - .1, 0, .04)
+    for (const dir of [-1, 1]) {
+      box(shield, cyan, 1.85, .09, .02, 0, .92, dir * s.d)
+      for (let j = -2; j <= 2; j++) box(shield, orange, .13, .34, .03, j * .29, .5, dir * s.d).rotation.z = -.42
+    }
+    batch(shield, true)
+  }
+  return backdrop([[0, '#030516'], [.27, '#0c1031'], [.49, '#3d4794'], [.52, '#68bcfa'], [1, '#10142d']], (ctx, random) => {
+    stars(ctx, random, 1700)
+    // The ring plane crosses in front of the lower hemisphere.
+    for (const [x, y, r] of [[500, 404, 144], [1500, 365, 67]]) {
+      ctx.save()
+      ctx.translate(x, y)
+      ctx.rotate(-.24)
+      const rings = (front: boolean) => {
+        for (let n = 0; n < 52; n++) {
+          if (n > 31 && n < 36) continue
+          const radius = r * (1.18 + .012 * n)
+          ctx.strokeStyle = 'rgba(197,202,255,' + (.22 + random() * .55) + ')'
+          ctx.beginPath()
+          ctx.ellipse(0, 0, radius, radius * .2, 0, front ? 0 : Math.PI, front ? Math.PI : Math.PI * 2)
+          ctx.stroke()
+        }
+      }
+      rings(false)
+      ctx.save()
+      ctx.beginPath()
+      ctx.arc(0, 0, r, 0, Math.PI * 2)
+      ctx.shadowColor = '#659fff'
+      ctx.shadowBlur = 32
+      ctx.fillStyle = '#d8dcff'
+      ctx.fill()
+      ctx.clip()
+      ctx.shadowBlur = 0
+      for (let n = -r; n <= r; n += 2) {
+        ctx.fillStyle = 'rgba(104,86,202,' + (.2 + .16 * Math.sin(n / 7) + .23 * random()) + ')'
+        ctx.fillRect(-r, n, 2 * r, 2)
+      }
+      const shade = ctx.createRadialGradient(r * .4, r * .2, r * .56, r * .38, r * .15, r * 1.36)
+      shade.addColorStop(0, '#0f1132ff'); shade.addColorStop(.7, '#131451ae'); shade.addColorStop(1, '#3475ff00')
+      ctx.fillStyle = shade
+      ctx.fillRect(-r, -r, 2 * r, 2 * r)
+      ctx.restore()
+      rings(true)
+      ctx.restore()
+    }
+  })
+}
+
+// An offshore mill with timber decking, mooring capstans and geared wind rotors.
+function mill(root: T.Group, solids: Solid[], rotors: T.Group[]) {
+  const tile = drawing(512), random = randomSource(471)
+  tile.fillStyle = '#33231c'
+  tile.fillRect(0, 0, 512, 512)
+  for (let i = 0; i < 12; i++) {
+    const y = i * 512 / 12
+    tile.fillStyle = ['#966644', '#906246', '#ac7d58', '#a26b49'][i % 4]
+    tile.fillRect(0, y, 512, 40)
+    for (let j = 0; j < 90; j++) {
+      tile.fillStyle = random() < .55 ? '#ffc37927' : '#3d1a0b21'
+      tile.fillRect(random() * 512 - 80, y + random() * 39, 10 + random() * 180, random() * 2)
+    }
+    tile.fillStyle = '#38261d'
+    const seam = (i % 3) * 166 + 52
+    tile.fillRect(seam, y, 2, 40)
+    for (const x of [-8, 8]) for (const dy of [8, 31]) tile.fillRect(seam + x, y + dy, 3, 3)
+  }
+  speckle(tile, 164, [[12, .12], [512, .27]])
+  ground(root, tile, 7, ctx => {
+    court(ctx, '#163d46', '#fff5d6', 18000)
+    ctx.lineWidth = .09
+    ctx.strokeStyle = '#ffdb90'
+    for (const s of solids) {
+      ctx.beginPath(); ctx.arc(s.x, s.z, 1.12, 0, Math.PI * 2); ctx.stroke()
+    }
+  }, ctx => {
+    for (const z of layouts['Tidal Mill'].zones)
+      pool(ctx, z.x, z.z, z.x ? 1.8 : 4.3, z.x ? 4.3 : 1.8, '#007379')
+  }, .13, .59, .27)
+  const iron = paint(0x173640), brass = paint(0xf5a126), cream = paint(0xfff2cb, .1)
+  const teal = paint(0x178c8d), rust = paint(0xe3542c), light = lit(0xffe0a5)
+  const title = sign('TIDAL MILL', '#063942', '#fff9df', '#52f2cf')
+  sides(root, (side, wall) => {
+    box(side, iron, WIDE, .56, .36, 0, .28, -.18)
+    pipe(side, brass, .07, WIDE, 0, 1.05, -.1)
+    pipe(side, cream, .036, WIDE, 0, .77, -.1)
+    box(side, iron, 5.38, 1, .22, 0, .55, -.09)
+    panel(side, title, 5.2, .73, 0, .63, .04)
+    for (let i = -7; i <= 7; i++) {
+      if (Math.abs(i) < 2) continue
+      const x = i * 2
+      can(side, teal, .17, 1.32, x, .66, -.18)
+      can(side, light, .135, .1, x, 1.34, -.18)
+      if (i % 2 === 0) {
+        const buoy = new T.Mesh(torus, rust)
+        buoy.scale.setScalar(.29)
+        buoy.position.set(x + .66, .66, -.04)
+        side.add(buoy)
+        for (const dir of [-1, 1]) box(side, cream, .13, .2, .19, x + .66, .66 + dir * .29, -.04)
+      }
+    }
+    // Small wave breakers and precast supports between turbines.
+    for (let n = -4; n <= 4; n++) {
+      const x = n * 3.8
+      box(side, iron, 4, .58, 1.6, x, .13, -12)
+      can(side, cream, .32, 1.34, x, .38, -12)
+      can(side, rust, .34, .35, x, .7, -12)
+    }
+    for (const dir of [-1, 1]) {
+      const x = dir * (7 + wall % 2 * 3), z = dir === -1 ? -7 : -18
+      const y = (dir === -1 ? 7 : 9) + wall % 2
+      can(side, cream, .68, y + 3, x, (y - 3) / 2, z, .25)
+      can(side, rust, .64, 1, x, .8, z, .57)
+      box(side, cream, .9, .8, 1.8, x, y, z, .16)
+      const rotor = new T.Group()
+      rotor.position.set(x, y, z + 1.2)
+      rotor.rotation.z = random() * 6
+      side.add(rotor)
+      rotors.push(rotor)
+      for (let j = 0; j < 3; j++) {
+        const blade = new T.Group()
+        blade.rotation.z = j * Math.PI * 2 / 3
+        rotor.add(blade)
+        const fin = can(blade, cream, .32, 4.5, 0, 2.55, 0, .085, 8)
+        fin.scale.z = .38
+        fin.rotation.z = -.05
+        box(blade, rust, .18, .58, .08, .12, 4.56, .015)
+      }
+      can(rotor, brass, .43, .7, 0, 0, .18, .14).rotation.x = Math.PI / 2
+    }
+  })
+  const cover = new T.Group()
+  root.add(cover)
+  for (const s of solids) {
+    can(cover, iron, s.w, s.h, s.x, s.h / 2, s.z)
+    for (let j = 0; j < 5; j++) can(cover, j % 2 ? iron : brass, s.w + .01, .16, s.x, .28 + j * .16, s.z)
+    can(cover, teal, s.w, .14, s.x, s.h - .06, s.z)
+    can(cover, cream, .39, .07, s.x, s.h + .03, s.z)
+    can(cover, iron, .25, .1, s.x, s.h + .05, s.z)
+  }
+  batch(cover, true)
+  return backdrop([[0, '#1a639e'], [.28, '#62c7d0'], [.44, '#ffcb91'], [.495, '#ff9768'],
+    [.50, '#f8c483'], [.503, '#428ba3'], [.58, '#157f94'], [1, '#072838']], (ctx, rng) => {
+    const sun = ctx.createRadialGradient(451, 441, 18, 451, 441, 176)
+    sun.addColorStop(0, '#fffde4'); sun.addColorStop(.07, '#ffdf8f99'); sun.addColorStop(1, '#ffb06000')
+    ctx.fillStyle = sun
+    ctx.fillRect(270, 258, 362, 254)
+    for (let i = 0; i < 130; i++) {
+      ctx.fillStyle = 'rgba(255,242,215,' + rng() * .4 + ')'
+      ctx.beginPath(); ctx.ellipse(rng() * 2048, 260 + rng() * 214, 22 + rng() * 88, 2 + rng() * 6, 0, 0, 6.29); ctx.fill()
+    }
+    for (let i = 0; i < 5200; i++) {
+      const x = rng() * 2048
+      ctx.fillStyle = Math.abs(x - 451) < rng() * 82 ? '#ffdc947a' : '#c3ffff37'
+      ctx.fillRect(x, 515 + rng() * 130, 1 + rng() * 42, .4 + rng())
+    }
+  })
+}
+
 export interface Mood {
   sky: T.Texture | T.Color; skyPower?: number; blur?: number; fog: [number, number]
   environment: number; outside?: boolean; key: [number, number]; rim: [number, number]; fill: [number, number, number]
@@ -692,6 +930,7 @@ export class Stage {
   readonly root = new T.Group()
   readonly mood: Mood
   private readonly clock = { value: 0 }
+  private readonly rotors: T.Group[] = []
 
   constructor(venue: Theme) {
     const { solids, zones } = layouts[venue], { root, clock } = this
@@ -746,6 +985,15 @@ export class Stage {
       })
       this.mood = { sky, skyPower: 1.2, fog: [0x150a2c, .013], environment: .42,
         key: [0xcfc4ff, 1.7], rim: [0xff58cf, 2.6], fill: [0x6fd8ff, 0x5a1c66, .75], haze: 0xa070ff, gloss: true }
+    } else if (venue === 'Orbital Relay') {
+      const sky = relay(root, solids)
+      drift(root, clock, 0x80daff, 110, .028, [0, .3, .12], true)
+      this.mood = { sky, skyPower: 1.18, fog: [0x263566, .009], environment: .56,
+        key: [0xe8f5ff, 2.6], rim: [0x8184ff, 2.5], fill: [0x87dcff, 0x50578c, .8], haze: 0x679bff, gloss: true }
+    } else if (venue === 'Tidal Mill') {
+      const sky = mill(root, solids, this.rotors)
+      this.mood = { sky, skyPower: 1.24, fog: [0xffdab2, .009], environment: .56,
+        key: [0xffe0ac, 3], rim: [0xffa762, 1.52], fill: [0xa0eaff, 0x917050, 1.12], haze: 0xffd298 }
     } else {
       canyon(root, solids)
       drift(root, clock, 0xe9bd85, 260, .026, [1.7, .06, .5])
@@ -778,5 +1026,8 @@ export class Stage {
     if (quality === 0) root.traverse(o => { if (o instanceof T.Sprite) o.visible = o.scale.x > 2 })
   }
 
-  draw(dt: number) { this.clock.value += dt }
+  draw(dt: number) {
+    this.clock.value += dt
+    for (const rotor of this.rotors) rotor.rotation.z -= dt * .68
+  }
 }

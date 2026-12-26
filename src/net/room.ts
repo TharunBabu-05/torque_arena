@@ -4,11 +4,12 @@ import { roster, neutral, type Drive, type Entry } from '../robot.ts'
 import { cleanLook, randomLook } from '../looks.ts'
 import { cleanRules, MAX_DRIVERS, validRules, type Rules } from '../rules.ts'
 import type { Simulation } from '../simulation.ts'
-import { impactsSince, Replica, snapshot } from './state.ts'
+import { impactsSince, Replica, snapshot, type Frame } from './state.ts'
 import { decode, encode } from './codec.ts'
 import { flag, tidy, validDrive, validLineup, validProfile, validSeats, type Profile, type Seat } from './packets.ts'
 
-const PROTOCOL = 8
+const PROTOCOL = 9
+// Keep the discovery address stable so old tabs receive the version warning.
 const prefix = 'torque-v8-'
 const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'
 // A dropped driver has this long to come back before losing the seat.
@@ -43,13 +44,13 @@ interface Member extends Seat {
   talk: number[]
 }
 export interface Setup { venue: Venue; rules: Rules }
-type Lobby = Setup & { seats: Seat[]; you: number; running: boolean; token: string }
+type Lobby = Setup & { seats: Seat[]; you: number; running: boolean; token: string; revision: number }
 type Packet =
   | { kind: 'hello'; version: number; token: string; profile: Profile }
   | { kind: 'lobby' } & Lobby
-  | { kind: 'start'; lineup: Entry[]; slot: number } & Setup
-  | { kind: 'select'; profile: Profile; ready: boolean; team: number }
-  | { kind: 'input'; drive: Drive; seq: number }
+  | { kind: 'start'; lineup: Entry[]; slot: number; revision: number } & Setup
+  | { kind: 'select'; profile: Profile; ready: boolean; team: number; revision: number }
+  | { kind: 'input'; drive: Drive; seq: number; revision: number }
   | { kind: 'chat'; from: number; text: string }
   | { kind: 'reject'; reason: string }
   | { kind: 'ping'; at: number; rtt: number }
@@ -88,6 +89,7 @@ export class Room {
   private uplink?: DataConnection
   private replica = new Replica()
   private seq = 0
+  private revision = 0
   private lastPacket = performance.now()
   private lastDial = 0
   private lastSend = -Infinity
@@ -163,7 +165,10 @@ export class Room {
     const link = this.uplink = this.peer.connect(prefix + this.code, { reliable: true, serialization: 'raw' })
     old?.close()
     if (!link) return
-    link.on('open', () => send(link, { kind: 'hello', version: PROTOCOL, token: this.token, profile: this.profile }))
+    link.on('open', () => {
+      if (link !== this.uplink || this.closed) return link.close()
+      send(link, { kind: 'hello', version: PROTOCOL, token: this.token, profile: this.profile })
+    })
     link.on('data', data => { if (link === this.uplink) this.guestPacket(data) })
     const lost = () => {
       if (link !== this.uplink || this.closed) return
@@ -194,7 +199,7 @@ export class Room {
       if (known) {
         const previous = known.link
         seat = known
-        Object.assign(known, { link, lost: 0, away: false, seen: performance.now(), received: performance.now() })
+        Object.assign(known, { link, lost: 0, away: false, seen: performance.now(), received: performance.now(), drive: neutral })
         previous?.close()
         this.events.notice(known.name + ' reconnected')
         this.broadcast()
@@ -251,18 +256,28 @@ export class Room {
   private hostPacket(seat: Member, data: Packet) {
     if (seat.left) return
     seat.seen = performance.now()
+    // A stalled uplink can start working again without the channel closing.
+    if (seat.away && seat.link?.open && ((data.kind === 'ping' && Number.isFinite(data.at)) ||
+        (data.kind === 'input' && data.revision === this.revision && validDrive(data.drive)))) {
+      Object.assign(seat, { lost: 0, away: false, drive: neutral, received: seat.seen })
+      this.events.notice(seat.name + ' reconnected')
+      this.broadcast()
+      if (this.finished && seat.slot >= 0) seat.link.send(this.report(seat))
+    }
     if (data.kind === 'ping' && Number.isFinite(data.at)) {
       seat.ping = Math.max(0, Math.min(999, Math.round(Number(data.rtt) || 0)))
       send(seat.link, { kind: 'pong', at: data.at })
     }
     if (data.kind === 'leave') return this.drop(seat)
     if (data.kind === 'chat') this.relay(seat, data.text)
-    if (data.kind === 'select' && !this.sim && validProfile(data.profile) && flag(data.ready) && (data.team === 0 || data.team === 1)) {
+    // A map change and Ready can cross on the wire. Never arm a new
+    // arena with a response to the last one, or drive with old-round input.
+    if (data.kind === 'select' && data.revision === this.revision && !this.sim && validProfile(data.profile) && flag(data.ready) && (data.team === 0 || data.team === 1)) {
       Object.assign(seat, { name: this.nickname(data.profile.name, seat), model: data.profile.model,
         look: cleanLook(data.profile.look), ready: data.ready, team: data.team })
       this.broadcast()
     }
-    if (data.kind === 'input' && this.sim && Number.isSafeInteger(data.seq) && data.seq > seat.sequence && validDrive(data.drive)) {
+    if (data.kind === 'input' && data.revision === this.revision && this.sim && seat.slot >= 0 && Number.isSafeInteger(data.seq) && data.seq > seat.sequence && validDrive(data.drive)) {
       seat.sequence = data.seq
       seat.received = seat.seen
       // Hold one-shot commands until the next simulation step uses them.
@@ -275,9 +290,10 @@ export class Room {
     this.lastPacket = performance.now()
     if (raw instanceof ArrayBuffer) {
       const data = this.sim && decode(raw)
-      if (!data || !this.sim) return
-      this.countdown = data.countdown
-      this.replica.receive(this.sim, data.frame, data.ack, performance.now())
+      if (!data || !this.sim || data.countdown > 180 || data.ack > this.seq) return
+      if (this.replica.receive(this.sim, data.frame, data.ack, performance.now())) {
+        this.countdown = Math.min(this.countdown, data.countdown)
+      }
       return
     }
     const data = parse(raw)
@@ -289,7 +305,8 @@ export class Room {
     if (data.kind === 'pings' && Array.isArray(data.pings)) this.seats.forEach((seat, i) => { seat.ping = Number(data.pings[i]) || 0 })
     if (data.kind === 'lobby') {
       if (!isVenue(data.venue) || !validRules(data.rules) || !validSeats(data.seats) || !Number.isInteger(data.you) ||
-        !data.seats[data.you] || !flag(data.running)) return
+        !data.seats[data.you] || !flag(data.running) || !Number.isSafeInteger(data.revision) || data.revision < this.revision) return
+      this.revision = data.revision
       this.venue = data.venue
       this.rules = cleanRules(data.rules)
       this.seats = data.seats.map(s => ({ ...s, name: tidy(s.name, 16) || 'Driver' }))
@@ -304,7 +321,9 @@ export class Room {
       this.events.lobby()
     }
     if (data.kind === 'start') {
-      if (!isVenue(data.venue) || !validRules(data.rules) || !validLineup(data.lineup) || !data.lineup[data.slot]) return
+      if (this.sim || data.revision !== this.revision || data.venue !== this.venue || !isVenue(data.venue) ||
+          !validRules(data.rules) || !validLineup(data.lineup) || !Number.isInteger(data.slot) || !data.lineup[data.slot]) return
+      this.running = true
       this.venue = data.venue
       this.rules = cleanRules(data.rules)
       this.begin(data.lineup.map(e => ({ ...e, name: tidy(e.name, 16) })), data.slot)
@@ -326,7 +345,7 @@ export class Room {
     this.seats = this.members.map(({ name, model, look, ready, team, wins, ping, waiting, away }) =>
       ({ name, model, look, ready, team, wins, ping, waiting, away }))
     this.members.forEach(({ link, token }, you) => send(link,
-      { kind: 'lobby', seats: this.seats, you, token, venue: this.venue, rules: this.rules, running: this.running }))
+      { kind: 'lobby', seats: this.seats, you, token, venue: this.venue, rules: this.rules, running: this.running, revision: this.revision }))
     if (!this.sim) this.events.lobby()
   }
 
@@ -358,13 +377,16 @@ export class Room {
     if (this.host) {
       Object.assign(this.members[0], { name: this.nickname(profile.name, this.members[0]), model: profile.model, look: profile.look, team })
       this.broadcast()
-    } else send(this.uplink, { kind: 'select', profile, ready, team })
+    } else send(this.uplink, { kind: 'select', profile, ready, team, revision: this.revision })
   }
 
   configure(setup: Partial<Setup>) {
     if (!this.host || this.sim) return
     // A new arena has to download on every device before the fight can start.
-    if (setup.venue && setup.venue !== this.venue) this.members.forEach(m => { m.ready = !m.link })
+    if (setup.venue && setup.venue !== this.venue) {
+      this.revision++
+      this.members.forEach(m => { m.ready = !m.link })
+    }
     Object.assign(this, setup)
     this.broadcast()
   }
@@ -387,7 +409,7 @@ export class Room {
   // Why the fight cannot start yet, or an empty string.
   get obstacle() {
     if (this.seats.length + this.cpus < 2) return 'Invite a friend or add computer drivers.'
-    if (this.seats.some(s => !s.ready)) return 'Waiting for every driver to be ready.'
+    if (this.seats.some(s => !s.ready || s.away)) return 'Waiting for every driver to be ready.'
     if (this.rules.mode === 'teams' && !this.cpus && new Set(this.seats.map(s => s.team)).size < 2) return 'Put at least one driver on each team.'
     return ''
   }
@@ -404,7 +426,7 @@ export class Room {
     const now = performance.now()
     this.members.forEach((m, slot) => {
       Object.assign(m, { slot, waiting: false, sequence: 0, applied: 0, hits: 0, moments: 0, drive: neutral, received: now })
-      send(m.link, { kind: 'start', lineup, slot, venue: this.venue, rules: this.rules })
+      send(m.link, { kind: 'start', lineup, slot, venue: this.venue, rules: this.rules, revision: this.revision })
     })
     this.begin(lineup, 0)
     this.running = true
@@ -422,6 +444,7 @@ export class Room {
 
   lobby() {
     if (!this.host) return
+    this.revision++
     this.sim = undefined
     this.members.forEach(m => Object.assign(m, { ready: !m.link, waiting: false, slot: -1, drive: neutral, sequence: 0, applied: 0 }))
     this.broadcast()
@@ -453,7 +476,7 @@ export class Room {
       this.pending.right ||= !!drive.right
       this.pending.power ||= !!drive.power
       if (now - this.lastSend >= 30) {
-        send(this.uplink, { kind: 'input', drive: { ...drive, ...this.pending }, seq: this.seq })
+        send(this.uplink, { kind: 'input', drive: { ...drive, ...this.pending }, seq: this.seq, revision: this.revision })
         this.pending = { right: false, power: false }
         this.lastSend = now
       }
@@ -462,12 +485,12 @@ export class Room {
   }
 
   // The current state, with every hit and event this driver has not seen.
-  private report(m: Member) {
+  private report(m: Member, frame?: Frame) {
     const match = this.sim!.combat!
     const { hits, moments } = m
     m.hits = match.impacts.length
     m.moments = match.moments.length
-    return encode({ ...snapshot(match, m.hits, m.moments), impacts: impactsSince(match, Math.max(hits, m.hits - 300)),
+    return encode({ ...(frame ?? snapshot(match, m.hits, m.moments)), impacts: impactsSince(match, Math.max(hits, m.hits - 300)),
       moments: match.moments.slice(Math.max(moments, m.moments - 150)) }, m.applied, this.countdown)
   }
 
@@ -476,12 +499,15 @@ export class Room {
     if (!this.host) return this.replica.display(this.sim, now)
     const match = this.sim.combat!
     if (!match.result && now - this.lastSend < 45) return
+    let frame: Frame | undefined
     for (const m of this.members) {
       if (!m.link?.open || m.slot < 0 || m.lost) continue
       // Skip a frame for a congested guest. Its hits stay queued, because
       // every guest has its own position in the shared history.
       if (!match.result && (m.link.dataChannel?.bufferedAmount ?? 0) > 24000) continue
-      m.link.send(this.report(m))
+      // Read the physics world once per transmission, even with seven guests.
+      frame ??= snapshot(match, match.impacts.length, match.moments.length)
+      m.link.send(this.report(m, frame))
     }
     this.lastSend = now
     if (!match.result) return

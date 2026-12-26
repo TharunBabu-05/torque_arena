@@ -2,9 +2,11 @@
 // damage, the computer drivers, sound, the overhead map and the renderer.
 export const HALF = 14
 
-export const venues = ['Steel Box', 'Garden Yard', 'Molten Foundry', 'Frost Dock', 'Neon Circuit', 'Scrap Canyon'] as const
+export const venues = ['Steel Box', 'Garden Yard', 'Molten Foundry', 'Frost Dock', 'Neon Circuit', 'Scrap Canyon',
+  'Orbital Relay', 'Tidal Mill'] as const
 export type Venue = typeof venues[number]
-export type Ground = 'water' | 'lava' | 'ice' | 'sand' | 'boost'
+export type Ground = 'water' | 'lava' | 'ice' | 'sand' | 'boost' | 'charge' | 'belt'
+export const rectangular = (kind: Ground) => kind === 'boost' || kind === 'belt'
 
 // Boost pads are rectangles with half extents rx/rz that push along their yaw.
 export interface Zone { kind: Ground; x: number; z: number; rx: number; rz: number; yaw: number }
@@ -66,13 +68,24 @@ export const layouts: Record<Venue, Layout> = {
       ...around(16.6, 45, (x, z) => solid('drum', x, z, .95, .95, 1.2))],
     traps: [{ kind: 'hammer', x: -12.55, z: -4.4, offset: 60 }, { kind: 'hammer', x: 12.55, z: 4.4, offset: 210 }],
   },
+  'Orbital Relay': {
+    slug: 'orbital', note: 'Cyan pads triple power charging', color: '#45eaff', traps: [],
+    zones: around(7.2, 45, (x, z) => zone('charge', x, z, 1.75)),
+    solids: around(8.4, 22.5, (x, z, yaw) => solid('box', x, z, 1.12, .46, 1.28, yaw)),
+  },
+  'Tidal Mill': {
+    slug: 'tidal', note: 'Moving belts carry you sideways', color: '#42ecc2',
+    zones: around(7.35, 0, (x, z, yaw) => zone('belt', x, z, 1.12, 3.8, yaw + Math.PI / 2)),
+    solids: around(6.35, 45, (x, z) => solid('drum', x, z, .83, .83, 1.17, 0, .55)),
+    traps: around(11, 22.5, (x, z, _yaw, i) => ({ kind: 'saw', x, z, offset: i * 75 })),
+  },
 }
 
 export const isVenue = (value: unknown): value is Venue => venues.includes(value as Venue)
 
 export function inside(p: Zone, x: number, z: number) {
   const dx = x - p.x, dz = z - p.z
-  if (p.kind !== 'boost') return (dx / p.rx) ** 2 + (dz / p.rz) ** 2 < 1
+  if (!rectangular(p.kind)) return (dx / p.rx) ** 2 + (dz / p.rz) ** 2 < 1
   const c = Math.cos(p.yaw), s = Math.sin(p.yaw)
   return Math.abs(dx * c - dz * s) < p.rx && Math.abs(dx * s + dz * c) < p.rz
 }

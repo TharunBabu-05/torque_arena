@@ -2,7 +2,7 @@ import RAPIER from '@dimforge/rapier3d-compat'
 import { Vector3 } from 'three'
 import { HALF, neutral, Robot, spins, STEP, type Drive, type Kind } from './robot.ts'
 import { ground, layouts, spawn, type Layout, type Venue } from './venue.ts'
-import { defaults, goals, respawns, type Rules } from './rules.ts'
+import { defaults, goals, hillAt, isHill, respawns, type Rules } from './rules.ts'
 import { Driver } from './driver.ts'
 import { Sweep, type Contact } from './weapons.ts'
 
@@ -381,7 +381,7 @@ export class Combat {
   auto(i: number) {
     const bot = this.robots[i]
     return bot.out ? neutral : this.drivers[i].input(bot, this.robots.filter(r => !this.allied(bot, r)), this.venue, this.layout,
-      this.rules.mode === 'hill')
+      isHill(this.rules.mode) ? hillAt(this.rules.mode, this.tick + 1) : undefined)
   }
 
   step(floor: RAPIER.Collider, player: Drive, opponent?: Drive, local = 0) {
@@ -396,7 +396,10 @@ export class Combat {
     const charge = 100 / (20 * 60) * this.rules.charge * (1 + this.tick / this.limit)
     this.robots.forEach((robot, i) => {
       if (robot.out) return
-      if (!robot.active && robot.hull) robot.power = Math.min(100, robot.power + charge)
+      if (!robot.active && robot.hull) {
+        const pad = robot.grounded && robot.position.y < .45 && ground(this.venue, robot.position.x, robot.position.z)?.kind === 'charge'
+        robot.power = Math.min(100, robot.power + charge * (pad ? 3 : 1))
+      }
       if (commands[i].power) this.activate(i)
       this.sweeps[i].save()
       robot.spool(commands[i])
@@ -453,7 +456,7 @@ export class Combat {
       const v = bot.body.linvel()
       if (v.y > 8.5) bot.body.setLinvel({ x: v.x, y: 8.5, z: v.z }, true)
     }
-    if (this.rules.mode === 'hill') this.holdHill()
+    if (isHill(this.rules.mode)) this.holdHill()
     for (const bot of this.robots) {
       if (!bot.out && bot.immobilized >= this.countOut) this.eliminate(bot)
     }
@@ -464,7 +467,8 @@ export class Combat {
   }
 
   private holdHill() {
-    const inside = this.robots.filter(b => !b.out && b.hull && Math.hypot(b.position.x, b.position.z) < HILL)
+    const { x, z } = hillAt(this.rules.mode, this.tick)
+    const inside = this.robots.filter(b => !b.out && b.hull && Math.hypot(b.position.x - x, b.position.z - z) < HILL)
     for (const bot of inside) bot.hill += STEP / inside.length
   }
 
@@ -515,8 +519,8 @@ export class Combat {
     const alive = this.robots.filter(bot => !bot.out)
     const seated = this.robots.filter(bot => !bot.left)
     const again = respawns(mode)
-    const goal = mode === 'deathmatch' ? goals.deathmatch[this.rules.goal] : mode === 'hill' ? goals.hill[this.rules.goal] : Infinity
-    const reached = again && this.robots.some(b => (mode === 'hill' ? b.hill : b.kos) >= goal)
+    const goal = mode === 'deathmatch' ? goals.deathmatch[this.rules.goal] : isHill(mode) ? goals.hill[this.rules.goal] : Infinity
+    const reached = again && seated.some(b => (isHill(mode) ? b.hill : b.kos) + 1e-9 >= goal)
     const remaining = again ? seated : alive
     const sides = mode === 'teams' ? new Set(remaining.map(b => b.team)).size : remaining.length
     if (sides > 1 && this.tick < this.limit && !reached) return
@@ -524,7 +528,7 @@ export class Combat {
       alive.length === 0 ? 'Double knockout' : sides === 1 ? 'Knockout' : 'Decision'
     const cents = (n: number) => Math.round(n * 100) / 100
     const rows = again
-      ? [this.robots.map(b => mode === 'hill' ? Math.floor(b.hill) : b.kos), this.robots.map(b => mode === 'hill' ? b.kos : b.falls),
+      ? [this.robots.map(b => isHill(mode) ? Math.floor(b.hill + 1e-9) : b.kos), this.robots.map(b => isHill(mode) ? b.kos : b.falls),
         this.robots.map(b => Math.round(b.damage))]
       : this.robots.length === 2 ? scores(this.robots[0], this.robots[1])
         : (['damage', 'aggression', 'control'] as const).map((key, n) => {
@@ -539,7 +543,7 @@ export class Combat {
       const team = (n: number) => this.robots.reduce((sum, b, i) => sum + (b.team === n && !b.out ? totals[i] : 0), 0)
       const standing = [0, 1].filter(n => alive.some(b => b.team === n))
       const best = standing.length === 1 ? standing[0] : standing.length && Math.abs(team(0) - team(1)) > .005 ? Number(team(1) > team(0)) : -1
-      winners = this.robots.flatMap((b, i) => b.team === best ? [i] : [])
+      winners = this.robots.flatMap((b, i) => b.team === best && !b.left ? [i] : [])
     } else {
       const field = again ? seated : alive
       const value = (b: Robot) => Math.round(totals[this.robots.indexOf(b)] * 1e5)

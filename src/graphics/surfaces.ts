@@ -1,5 +1,5 @@
 import * as T from 'three'
-import type { Zone } from '../venue'
+import { rectangular, type Zone } from '../venue'
 import { quality } from './finish'
 import { drawing, panel, randomSource, texture } from './parts'
 
@@ -31,6 +31,25 @@ export function noise() {
 }
 
 const looks: Record<Exclude<Zone['kind'], 'water'>, string> = {
+  charge: `
+    float r=length(q);
+    float phase=fract(time*.75);
+    float wave=(1.-smoothstep(.01,.07,abs(r-phase)))*(1.-phase);
+    float ring=1.-smoothstep(.01,.03,abs(r-.953));
+    float ticks=step(.45,fract(atan(q.y,q.x)*3.81972))*smoothstep(.77,.8,r)*(1.-smoothstep(.85,.88,r));
+    vec2 a=vec2(q.x-q.y*.32,q.y);
+    float bolt=step(abs(a.x+.12*sign(a.y)),.15)*step(abs(a.y),.57)*step(abs(a.x+a.y*.39),.27);
+    vec3 color=vec3(.012,.09,.16)+vec3(.03,1.6,2.4)*(ring+ticks*.5+wave*.52+bolt)+bolt*.65;
+    float alpha=.94*(1.-smoothstep(.98,1.02,r));`,
+  belt: `
+    float edge=abs(q.x);
+    float track=fract(q.y*10.-time*3.);
+    float groove=smoothstep(.05,.13,track)*(1.-smoothstep(.87,.97,track));
+    float stripe=fract(q.y*2.8+edge*.39-time*1.25);
+    float chevron=smoothstep(.08,.12,stripe)*(1.-smoothstep(.39,.44,stripe))*(1.-smoothstep(.63,.67,edge));
+    vec3 color=vec3(.012,.022,.032)+groove*vec3(.06,.10,.12)+chevron*vec3(.03,1.28,.82);
+    if(edge>.83) color=mix(vec3(.03),vec3(1.,.51,.075),step(.5,fract(q.y*11.+edge*2.2)));
+    float alpha=1.;`,
   lava: `
     vec2 flow=vec2(time*.012,-time*.017);
     float a=texture2D(cloud,wp.xz*.11+flow).r, b=texture2D(cloud,wp.zx*.23-flow*1.7+a*.21).g;
@@ -76,7 +95,7 @@ export function surfaces(root: T.Group, zones: Zone[], clock: T.IUniform<number>
       vertexShader: `
         varying vec3 wp; varying vec2 q;
         void main(){
-          q=(uv*2.-1.)*${zone.kind === 'boost' ? '1.' : '1.15'};
+          q=(uv*2.-1.)*${rectangular(zone.kind) ? '1.' : '1.15'};
           wp=(modelMatrix*vec4(position,1.)).xyz;
           gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);
         }`,
@@ -92,7 +111,7 @@ export function surfaces(root: T.Group, zones: Zone[], clock: T.IUniform<number>
           #include <colorspace_fragment>
         }`,
     }))
-    const grow = zone.kind === 'boost' ? 2 : 2.3
+    const grow = rectangular(zone.kind) ? 2 : 2.3
     const mesh = panel(root, made.get(zone.kind)!, zone.rx * grow, zone.rz * grow, zone.x, .012, zone.z)
     mesh.rotation.set(-Math.PI / 2, zone.yaw, 0, 'YXZ')
     mesh.renderOrder = -1

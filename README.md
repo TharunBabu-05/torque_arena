@@ -1,8 +1,10 @@
 # Torque Arena
 
-**[Play Torque Arena](https://tharunbabu-05.github.io/torque_arena/)**
+**[Play Torque Arena on AWS](https://torque-arena.amplify.app/)** · [GitHub Pages](https://tharunbabu-05.github.io/torque_arena/) · [Download the 0.9.0 ZIP](https://tharunbabu-05.github.io/torque_arena/downloads/torque-arena-0.9.0.zip)
 
-Build a battle robot, charge its power and fight up to seven friends in the browser. Stage 8 adds ten robots with their own powers, a workshop, six larger arenas, eight-driver rooms the host can customize, and a mouse camera for laptops.
+Build a battle robot, charge its power and fight up to seven friends in the browser. Stage 9 adds **Orbital Relay**, **Tidal Mill** and **Moving hill**. Pick one of ten robots, customize it in the workshop and choose from eight arenas and five modes.
+
+For a quick game, press **Arena → Tidal Mill**, open match settings above **Start fight**, and select **Moving hill**. Follow the ring and hold the brake to resist the belts. In a room, the host sets the mode and arena. Refresh old game tabs before joining a Stage 9 room.
 
 Every arena measures 28 m × 28 m. Fight friends online, fight up to seven computer drivers, or take the untimed free drive.
 
@@ -10,7 +12,7 @@ Every arena measures 28 m × 28 m. Fight friends online, fight up to seven compu
 
 ## Play on a phone
 
-Open [the game](https://tharunbabu-05.github.io/torque_arena/) in a browser with WebGL 2. Turn the phone sideways for a wider view. Drag the stick to drive and hold **Brake** with your other thumb. The controls release when you rotate the screen or leave the tab.
+Open [the game](https://torque-arena.amplify.app/) in a browser with WebGL 2. Turn the phone sideways for a wider view. Drag the stick to drive and hold **Brake** with your other thumb. The controls release when you rotate the screen or leave the tab.
 
 Open **Pause** during a match or free drive to put the stick on either side. Choose **Precise** for small corrections, **Balanced** for normal steering or **Quick** for tighter turns with less thumb movement. The browser remembers these choices. On supported phones, you can add the game to your home screen. You still need a connection to load the site.
 
@@ -33,7 +35,7 @@ Open the local address that Vite prints, usually [http://localhost:5173](http://
 
 Press **Arena** above the robots. The choice also applies to **Free drive** and to new rooms you host, and your browser remembers it. The game downloads extra scenery only for the arena you pick.
 
-![The six arenas](docs/arenas.jpg)
+![All eight arenas in the arena picker](docs/arenas.jpg)
 
 | Arena | What to watch for |
 | --- | --- |
@@ -43,8 +45,10 @@ Press **Arena** above the robots. The choice also applies to **Free drive** and 
 | Frost Dock | Black ice takes away most of your steering. Containers block the lanes and hammers guard two walls. |
 | Neon Circuit | Boost pads throw you forward. Bumpers bounce robots back. No timed traps. |
 | Scrap Canyon | Deep sand slows every wheel. Containers and tires give cover, and hammers guard two walls. |
+| Orbital Relay | Hold a cyan pad with your wheels on the ground for three times the normal power recharge. Pads respect the host’s power setting, including Off. |
+| Tidal Mill | The striped belts pull toward their arrows. Hold Brake to stop the drift, then use the drums for cover and watch the saws. |
 
-Timed traps flash yellow before they strike and turn red while active. The host can switch them off.
+Timed traps flash yellow before they strike and turn red while active. The host can switch them off. Belts and other floor surfaces stay active.
 
 ## Watch a highlight
 
@@ -116,8 +120,8 @@ Only the host can change these. Guests see every change at once.
 
 | Setting | Choices |
 | --- | --- |
-| Arena | Any of the six |
-| Mode | Last bot standing, Team battle, Deathmatch, King of the hill |
+| Arena | Any of the eight |
+| Mode | Last bot standing, Team battle, Deathmatch, King of the hill, Moving hill |
 | Match length | 1 to 10 minutes |
 | Score to win | 5, 10 or 20 knockouts, or 30, 60 or 120 seconds on the hill |
 | Damage | 50% to 200% |
@@ -125,11 +129,11 @@ Only the host can change these. Guests see every change at once.
 | Arena traps, tuning kits, friendly fire | On or off |
 | Computer drivers | 0 to 7, with three skill levels, filling empty seats |
 
-The host can also remove a driver. Someone who joins during a fight waits for the next one.
+Changing arenas clears every guest’s Ready status. Opening the robot picker or workshop clears your own Ready status. The host can also remove a driver. Someone who joins during a fight waits for the next one.
 
 ### If a connection drops
 
-A driver who loses the connection has 20 seconds to come back to the same seat. In a fight, autopilot drives the robot until then. Closing the tab or choosing **Leave match** gives up the seat right away. If the host leaves, the room closes.
+A driver who loses the connection has 20 seconds to come back to the same seat. In a fight, autopilot drives the robot until then. Closing the tab or choosing **Leave match** gives up the seat right away. If the host leaves, the room closes. The host can send a missed scorecard when a connection resumes before the room resets.
 
 **Use a shared HTTPS address for invite links.** An address beginning with `localhost` or `127.0.0.1` only reaches the computer that opens it. Everyone needs the same game version.
 
@@ -172,14 +176,21 @@ The four cameras are Chase, High chase, Overhead and Broadcast. An arrow points 
 - **Team battle:** gold against blue. The last team with a working robot wins.
 - **Deathmatch:** robots return after 4 seconds. The most knockouts wins.
 - **King of the hill:** score by staying in the center circle. Sharing it splits the points. Robots return after 4 seconds.
+- **Moving hill** uses the same shared scoring and respawns. The ring moves every 15 seconds from the center to north, east, south and west, then repeats. The clock shows the next destination and time to move. On the radar, the solid ring scores now and the dashed ring shows the next location. The chase camera points to the hill when it goes off-screen.
 
 ## Share a build
 
-Send friends [the play link](https://tharunbabu-05.github.io/torque_arena/) for solo play or create a room and send its invite link to fight together. `npm.cmd run release` also writes a ZIP that includes the game, music, arenas and licenses. To host your own copy, extract it and serve its contents over HTTP or HTTPS with `index.html` at the top level. Opening it with `file://` can block the game scripts.
+Send friends [the play link](https://torque-arena.amplify.app/) for solo play or create a room and send its invite link to fight together. `npm.cmd run release` also writes a ZIP that includes the game, music, arenas and licenses. To host your own copy, extract it and serve its contents over HTTP or HTTPS with `index.html` at the top level. Opening it with `file://` can block the game scripts.
+
+### Update AWS Amplify
+
+The [Amplify Gen 3 configuration](amplify.jsonc) serves a static build. The host browser simulates the fight and PeerJS connects the drivers. Pushing to GitHub and uploading the AWS build are separate operations.
+
+After the checks below, run `aws amplifygen3 deploy --prebuilt releases/torque-arena-0.9.0.zip -e preview` with the project’s AWS credentials. Test the printed preview URL, including joining an invite in a second browser. To release that same build after verification, run `aws amplifygen3 deploy --prebuilt releases/torque-arena-0.9.0.zip -e production`.
 
 ### Update the GitHub Pages site
 
-Run the checks below before publishing. `npm.cmd run release` creates a clean production build and verifies every file in `releases/torque-arena-0.8.0.zip`. The same archive is available under `dist/downloads` for local preview.
+Run the checks below before publishing. `npm.cmd run release` creates a clean production build and verifies every file in `releases/torque-arena-0.9.0.zip`. The same archive is available under `dist/downloads` for local preview.
 
 With push access to this repository, run `npm.cmd run pages` to publish the verified contents and ZIP to the `gh-pages` branch of `origin`. The site serves [the root of that branch](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site). Changes to `main` alone leave the live game unchanged.
 
@@ -205,17 +216,19 @@ npm.cmd run test:browser
 npm.cmd run test:desktop
 npm.cmd run test:graphics
 npm.cmd run test:rooms
+npm.cmd run test:simulate -- --all
 ```
 
-`npm.cmd test` covers physics, combat, the ten powers, arena floors, the four modes, host rules and hostile network packets. The browser suites use installed Chrome:
+`npm.cmd test` covers physics, combat, the ten powers, arena floors, the five modes, host rules and invalid network packets. The browser suites use installed Chrome.
 
-- **browser**: a full fight, replay, sound output, keyboard, simulated gamepad and touch.
-- **desktop**: mouse camera, galleries, workshop, match settings and an eight-robot fight.
-- **graphics**: the four presets, six arenas and ten robots, checking for WebGL errors.
-- **rooms**: eight separate browsers in one room over real WebRTC with a local broker. It covers simultaneous joins, a ninth driver, host settings, removal, chat, steering, powers, dropped connections, late joiners, matching scores, teams, computer drivers and room closure.
-- **release**: the built ZIP served from a subfolder on a phone-sized screen.
+- **browser** checks a full fight, replay, sound output, keyboard, simulated gamepad and touch.
+- **desktop** checks the mouse camera, galleries, workshop, match settings and an eight-robot fight.
+- **graphics** checks all four presets, eight arenas and ten robots for WebGL errors.
+- **rooms** connects eight isolated browser sessions over WebRTC with a local broker. It covers simultaneous joins, a ninth driver, host settings, removal, chat, steering, powers, delayed Ready messages, interrupted connections, late joiners, recovered scorecards, matching scores, teams, computer drivers and room closure.
+- **simulate** runs eight computer drivers in each mode on both new maps. Add `-- --all` to cover every arena. A guest receives delayed, unevenly spaced binary snapshots. The test compares events, lives, final poses, winners and scores to the host.
+- **release** serves the built ZIP from a subfolder and checks phone-sized screens in portrait and landscape.
 
-They use software WebGL by default so results repeat on any computer. Set `$env:ANGLE = 'd3d11'` to run them on the graphics card, which is much faster. Set `$env:BROWSER_CHANNEL = 'msedge'` to use Edge. Screenshots go to `.validation`.
+The rooms test defaults to Direct3D 11 on Windows to run nine browser contexts together. Use `$env:ANGLE = 'swiftshader'` for software rendering or `$env:ANGLE = 'd3d11'` for the Windows GPU in the gameplay and graphics tests. Set `$env:BROWSER_CHANNEL = 'msedge'` to use Edge. Screenshots go to `.validation`.
 
 ## Project guide
 

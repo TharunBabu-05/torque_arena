@@ -4,7 +4,10 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import { createServer } from 'vite'
 
 const robots = ['Sweeper', 'Roller', 'Chopper', 'Buzzsaw', 'Flipjack', 'Warhammer', 'Scorch', 'Mantis', 'Bulwark', 'Cyclone']
-const venues = { steel: 'Steel Box', garden: 'Garden Yard', foundry: 'Molten Foundry', frost: 'Frost Dock', neon: 'Neon Circuit', scrap: 'Scrap Canyon' }
+import { layouts } from '../src/venue.ts'
+const venues = Object.fromEntries(Object.entries(layouts).map(([name, layout]) => [layout.slug, name]))
+const selected = process.argv.slice(2)
+const include = name => !selected.length || selected.includes(name.toLowerCase())
 const server = await createServer({ logLevel: 'error', server: { host: '127.0.0.1', port: 0, open: false, hmr: false } })
 await server.listen()
 const url = 'http://127.0.0.1:' + server.httpServer.address().port
@@ -42,13 +45,13 @@ async function save(page, name, width, height, clip) {
 
 try {
   const jobs = [
-    ...robots.map(model => async () => {
+    ...robots.filter(include).map(model => async () => {
       const page = await open({ venue: 'Steel Box', model })
       await page.click('#p-inspect')
       await page.waitForTimeout(400)
       await save(page, model.toLowerCase(), 320, 200, { x: 130, y: 60, width: 1000, height: 625 })
     }),
-    ...Object.entries(venues).map(([slug, venue]) => async () => {
+    ...Object.entries(venues).filter(([slug]) => include(slug)).map(([slug, venue]) => async () => {
       const page = await open({ venue, model: 'Buzzsaw' })
       await page.click('#fight')
       await page.waitForTimeout(2200)
@@ -56,8 +59,9 @@ try {
       await save(page, slug, 480, 270, { x: 0, y: 40, width: 1280, height: 720 })
     }),
   ]
+  const count = jobs.length
   await Promise.all([0, 1, 2].map(async () => { while (jobs.length) await jobs.shift()() }))
-  console.log('Saved', robots.length + Object.keys(venues).length, 'cards')
+  console.log('Saved', count, 'cards')
 } finally {
   await browser.close()
   await server.close()

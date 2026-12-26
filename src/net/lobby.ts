@@ -54,12 +54,16 @@ export class Lobby {
     }
     el('leave').onclick = () => this.leave()
     panel.oncancel = e => { e.preventDefault(); this.leave() }
-    el('pick-robot').onclick = () => pickRobot(profile.model, model => {
-      profile.model = model
-      save()
-      this.update(false)
-    })
+    el('pick-robot').onclick = () => {
+      this.unready()
+      pickRobot(profile.model, model => {
+        profile.model = model
+        save()
+        this.update(false)
+      })
+    }
     el('customize').onclick = () => {
+      this.unready()
       this.painting = true
       panel.close()
       this.stage.customize(() => {
@@ -162,6 +166,17 @@ export class Lobby {
     if (room) room.select(me(), room.host || ready, team ?? room.seats[room.you]?.team)
   }
 
+  private unready() {
+    const room = this.room
+    if (room && !room.host && room.seats[room.you]?.ready) this.update(false)
+  }
+
+  private closeEditors() {
+    // A host may start or leave while a guest has a nested dialog open.
+    for (const dialog of document.querySelectorAll<HTMLDialogElement>('#robots[open], #maps[open]')) dialog.close()
+    this.talk(false)
+  }
+
   private open(message = 'Create a room and share its code. Up to eight drivers can join.') {
     el('connect').hidden = false
     el('lobby').hidden = ready.hidden = true
@@ -187,6 +202,7 @@ export class Lobby {
         lobby: () => void this.render(),
         start: (lineup, index, setup) => {
           this.attempt++
+          this.closeEditors()
           this.playing = true
           panel.close()
           el('chat').hidden = false
@@ -200,6 +216,7 @@ export class Lobby {
         },
         end: reason => {
           this.attempt++
+          this.closeEditors()
           this.room = undefined
           el('chat').hidden = true
           if (this.playing || this.painting || (this.previewing ?? this.stage.venue()) !== this.stage.venue()) this.stage.home()
@@ -239,6 +256,7 @@ export class Lobby {
     }
     if (this.playing || (this.previewing ?? this.stage.venue()) !== room.venue) this.stage.home(room.venue)
     this.previewing = room.venue
+    if (this.playing) this.talk(false)
     this.playing = false
     el('chat').hidden = true
     if (this.painting) return

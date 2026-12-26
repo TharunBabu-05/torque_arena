@@ -6,6 +6,7 @@ import { art, chooseQuality, localReflection, quality } from './finish'
 import { installBounce, keyPower, keyTint } from './probes'
 import { Lighting } from './lighting'
 import { HALF, BOX_SIZE, type Simulation } from '../simulation'
+import { HILL } from '../combat'
 import { clearance, layouts, spawn, type Venue } from '../venue'
 import { seatColor } from '../looks'
 import { arena } from './arena'
@@ -420,9 +421,10 @@ export class View {
     })
   }
 
-  rivalBearing() {
-    if (this.mode >= 2 || !this.actors[this.rival]?.node.visible) return null
-    const target = this.actors[this.rival].node.position
+  bearing(hill?: { x: number; z: number }) {
+    if (this.mode >= 2 || (!hill && !this.actors[this.rival]?.node.visible)) return null
+    const target = hill ? this.point.set(hill.x, .1, hill.z) : this.actors[this.rival].node.position
+    if (hill && target.distanceTo(this.actors[this.watching].node.position) < HILL) return null
     this.target.copy(target).project(this.camera)
     if (this.target.z < 1 && Math.abs(this.target.x) < 0.93 && Math.abs(this.target.y) < 0.87) return null
     this.target.subVectors(target, this.actors[this.watching].node.position)
