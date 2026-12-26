@@ -90,6 +90,16 @@ try {
   await guest.click('#join-room')
   await guest.waitForSelector('#lobby:visible')
   await has(host, '#drivers', 'Asha 2')
+  // The whole room code stays readable on a narrow phone.
+  const size = guest.viewportSize()
+  await guest.setViewportSize({ width: 360, height: 780 })
+  assert.ok(await guest.evaluate(() => {
+    const text = document.createRange()
+    text.selectNodeContents(document.querySelector('#code'))
+    const a = text.getBoundingClientRect(), b = document.querySelector('#copy').getBoundingClientRect()
+    return a.right <= b.left || a.bottom <= b.top
+  }), 'Copy invite covers the room code')
+  await guest.setViewportSize(size)
   await host.click('#room-arena')
   await host.click('#maps [data-value="Neon Circuit"]')
   await rule(host, 'mode', 'Deathmatch')

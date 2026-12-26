@@ -66,6 +66,8 @@
 #lobby { display: grid; grid-template-columns: 1.08fr 1fr; gap: 26px }
 .crew { display: flex; flex-direction: column; min-width: 0 }
 .invite button { flex: 0 0 auto; padding: 0 18px }
+.invite { flex-wrap: wrap }
+.invite #code { flex: 1 0 auto }
 #drivers { margin: 14px 0; display: grid; gap: 5px }
 .seat {
   display: grid; grid-template-columns: minmax(0, 1.5fr) .85fr 54px 92px auto; align-items: center; gap: 10px; min-height: 37px;

@@ -81,7 +81,7 @@
   .stick-right :is(#camera,#right) { right: auto; left: var(--inner) }
   #count:not(:empty) { font-size: clamp(15px,4vw,20px) }
   #selection .inspect { min-height: 40px }
-  #selection .choice button { width: clamp(36px,10.7vw,44px) }
+  #selection .choice button:not(.name) { width: clamp(36px,10.7vw,44px) }
   .setup #controls { display: flex }
 }
 @media(max-width: 730px) {
@@ -105,7 +105,7 @@
   #venues, #online { padding-inline: 5px }
   .setup nav button { width: 37px }
   nav #free { padding-inline: 7px }
-  #selection .choice button { width: 33px }
+  #selection .choice button:not(.name) { width: 33px }
   .health small { font-size: 7px }
   .touch-option button { font-size: 13px }
 }
@@ -122,7 +122,7 @@
 }
 @media(max-height: 540px) and (orientation: landscape) {
   .setup #controls { display: none }
-  #selection .choice button { width: 37px; height: 38px }
+  #selection .choice button:not(.name) { width: 37px; height: 38px }
   .setup .launch { bottom: 5% }
   .setup .picker { bottom: 4%; width: 36% }
   .setup .choice h2 { font-size: clamp(22px,3.7vw,31px) }
@@ -143,7 +143,7 @@
   .setup .picker { left: 20% }
   .setup #red { left: 80% }
   .setup .picker .pilot { font-size: 10px }
-  .setup .choice button { width: 31px }
+  .setup .choice button:not(.name) { width: 31px }
   #selection .inspect { left: 88% }
   #online { top: 42px }
 }

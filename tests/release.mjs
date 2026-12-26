@@ -55,7 +55,7 @@ try {
   for (const icon of manifest.icons) assert.ok(site[icon.src.slice(2)])
   for (const name of ['steel','garden','foundry','frost','neon','scrap','sweeper','cyclone']) assert.ok(site['thumbs/'+name+'.jpg'])
   await snap('setup')
-  for (const [width,height] of [[320,568],[568,320],[390,844]]) {
+  for (const [width,height] of [[320,568],[568,320],[390,844],[600,900]]) {
     await p.setViewportSize({width,height})
     for (const id of ['p','b']) {
       const inspect = '#'+id+'-inspect', next = '#'+id+'-next'
@@ -63,6 +63,8 @@ try {
       await center(next)
       const a = await p.locator(inspect).boundingBox(), b = await p.locator(next).boundingBox()
       assert.ok(a.y+a.height<=b.y || b.y+b.height<=a.y, 'Inspect overlaps selection at '+width)
+      const name = await p.locator('#'+id+'-name').boundingBox(), prev = await p.locator('#'+id+'-prev').boundingBox()
+      assert.ok(prev.x+prev.width<=name.x+1 && name.x+name.width<=b.x+1, 'Arrows cover the robot name at '+width)
     }
   }
   await p.tap('#controls')
