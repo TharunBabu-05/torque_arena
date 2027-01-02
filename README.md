@@ -259,3 +259,7 @@ The rooms test defaults to Direct3D 11 on Windows to run nine browser contexts t
 The game ships local copies of Poly Haven’s [Studio Small 09](https://polyhaven.com/a/studio_small_09) HDRI by Sergej Majboroda and [Blue Metal Plate](https://polyhaven.com/a/blue_metal_plate) color and OpenGL normal maps by Rob Tuytel, plus the normal and roughness maps from [Metal 032 by ambientCG](https://ambientcg.com/view?id=Metal032). Garden Yard uses Poly Haven’s [Garden Nook](https://polyhaven.com/a/garden_nook) HDRI by Dimitrios Savva and Jarod Guest and [Concrete Pavers 02](https://polyhaven.com/a/concrete_pavers_02) color and OpenGL normal maps by Amal Kumar. The source assets are CC0 under the [Poly Haven](https://polyhaven.com/license) and [ambientCG](https://docs.ambientcg.com/license/) licenses. The robot designs, liveries, stadium markings and shader code were made for this game.
 
 The 60 Hz simulation rate is independent of display frame rate. Actual graphics performance depends on the browser and GPU. If the arena fails to start, check that WebGL 2 is available and hardware acceleration is enabled. Use the Vite or HTTPS address to load the game. Opening the HTML file directly can block module loading.
+
+## Licence
+
+The game's code is under the [MIT licence](LICENSE). The materials listed above are CC0, and the bundled libraries and fonts keep their own licences.

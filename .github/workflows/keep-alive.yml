@@ -1,0 +1,21 @@
+name: keep-alive
+
+# Amplify's free plan pauses an unused backend after 7 days. GitHub emails you if a run fails.
+on:
+  schedule:
+    - cron: "17 3 * * *" # every day, 08:47 IST
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [".github/workflows/keep-alive.yml", "scripts/keep-alive.mjs"]
+
+permissions:
+  contents: read
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - run: node scripts/keep-alive.mjs
