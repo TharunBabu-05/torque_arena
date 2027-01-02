@@ -14,6 +14,7 @@
     <link rel="apple-touch-icon" href="./torque-180.png">
     <link rel="icon" href="./emblem.svg">
     <title>Torque Arena</title>
+    <noscript><style>html #about[hidden] { display: block !important } html #loading { overflow-y: auto; touch-action: pan-y } html #loading-status { display: none }</style></noscript>
   </head>
   <body>
     <main id="game" class="setup">
@@ -332,6 +333,12 @@
       <div id="loading" role="status">
         <img src="./emblem.svg" alt=""><span id="loading-status">Loading Torque Arena</span>
         <button id="retry" hidden>Try again</button>
+        <div id="about" hidden>
+          <img src="./preview.jpg" alt="Eight robots fighting in the Molten Foundry arena" width="1280" height="720" loading="lazy">
+          <p>Torque Arena is a 3D robot combat game for up to eight players, on a laptop or a phone, with nothing to install. Pick one of ten robots, paint it, open a room and send your friends the link. There are eight arenas and five modes.</p>
+          <p>The host's browser runs each match, so there is no game server. AWS Amplify hosts the game, sign-in and a Postgres database for saved garages and match records.</p>
+          <p>Playing needs JavaScript and a browser with WebGL 2. <a href="https://github.com/TharunBabu-05/torque_arena">Read how to play and see the code</a>.</p>
+        </div>
       </div>
     </main>
     <script type="module" src="./src/main.ts"></script>

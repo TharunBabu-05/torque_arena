@@ -32,14 +32,26 @@ Drag anywhere else on the arena to look around. The round power button fills as 
 
 ## Play locally
 
-Use Node.js 24 and a recent browser with WebGL 2. Dependencies are already installed in the original workspace. On a fresh copy, run `npm.cmd ci` once from the project folder.
+You need Node.js 24 and a browser with WebGL 2.
 
-```powershell
-Set-Location 'C:\Users\tharu\battle_bots'
-npm.cmd run dev
+```bash
+git clone https://github.com/TharunBabu-05/torque_arena.git
+cd torque_arena
+npm ci
+npm run dev
 ```
 
-Open the local address that Vite prints, usually [http://localhost:5173](http://localhost:5173). Keep the terminal open while playing. Press Ctrl+C there to stop the server. On macOS or Linux use `npm` in place of `npm.cmd`.
+Open the address that Vite prints, usually [http://localhost:5173](http://localhost:5173). Press Ctrl+C in the terminal to stop the server. In Windows PowerShell, type `npm.cmd` if scripts are blocked. A local copy saves as a guest.
+
+To run your own copy with accounts and cloud saves, you need an AWS account and the latest AWS CLI v2:
+
+```bash
+aws login
+aws amplifygen3 create
+aws amplifygen3 deploy
+```
+
+`create` reads `amplify.jsonc`, and `deploy` builds the game on AWS, applies the database migrations and prints a preview address.
 
 ## Choose an arena
 

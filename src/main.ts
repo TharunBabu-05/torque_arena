@@ -461,6 +461,8 @@ async function start() {
 start().catch(error => {
   console.error(error)
   element('loading-status').textContent = 'Could not load the arena. Check your connection and WebGL 2 support.'
+  element('loading').classList.add('failed')
+  element('about').hidden = false
   element('retry').hidden = false
   element('retry').onclick = () => location.reload()
 })

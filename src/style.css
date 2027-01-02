@@ -32,6 +32,11 @@ main { user-select: none; touch-action: none }
   text-transform: uppercase; letter-spacing: 2px; text-align: center; padding: 22px;
 }
 #loading img { width: 64px }
+/* Shown when the arena cannot start, for example without WebGL 2. */
+#loading.failed { overflow-y: auto; touch-action: pan-y; place-content: safe center }
+#about { max-width: 640px; font: 500 16px/1.5 'Barlow', sans-serif; text-transform: none; letter-spacing: normal }
+#about a { color: var(--gold) }
+#loading #about img { width: 100%; height: auto; border-radius: 8px; filter: none; animation: none }
 header {
   position: absolute; top: var(--top); left: var(--edge); right: var(--edge);
   display: flex; justify-content: space-between; align-items: center; pointer-events: none;
